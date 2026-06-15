@@ -1,0 +1,405 @@
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { AuthService } from '../core/auth.service';
+import { DialogService } from '../core/dialog.service';
+import { ToastService } from '../core/toast.service';
+import { Activity, ActivityComment, CourseReview, Post, User } from '../models';
+import { ProfileService } from '../services/profile.service';
+import { ApiService } from '../core/api.service';
+import { RichTextPipe } from '../shared/rich-text.pipe';
+import { DateOnlyPipe, ScoreTextPipe, TimeAgoPipe } from '../shared/pipes';
+import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PaginationComponent } from '../shared/ui';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, TimeAgoPipe, DateOnlyPipe, ScoreTextPipe, AvatarComponent, LevelBadgeComponent, EmojiDrawerComponent, LoadingComponent, PaginationComponent],
+  template: `
+    @if (user) {
+      <div class="page-shell">
+        <section class="profile-head">
+          <div class="profile-cover" [style.background-image]="'linear-gradient(90deg, rgba(16, 32, 31, 0.72), rgba(16, 32, 31, 0.08)), url(' + user.coverImage + ')'"></div>
+          <div class="profile-main">
+            <cb-avatar [user]="user" size="xl" />
+            <div class="profile-copy"><div class="profile-title-row"><h1>{{ user.nickname }}</h1><cb-level [user]="user" /></div><p>@{{ user.username }} · {{ user.bio || '这个同学还没有写签名。' }}</p><div class="exp-line"><div class="progress" aria-label="经验进度"><div class="progress-bar" [style.width.%]="level?.progress || user.level.progress"></div></div><span>{{ user.experience }} 经验</span></div></div>
+            <div class="profile-actions">
+              @if (friendState === 'self') { <a class="btn btn-primary" routerLink="/profiles/me/edit"><i class="bi bi-gear"></i> 个人设置</a> }
+              @else if (friendState === 'friends') { <a class="btn btn-primary" [routerLink]="['/chat', user.id]"><i class="bi bi-chat-dots"></i> 发消息</a> }
+              @else if (friendState === 'pending_sent') { <button class="btn btn-outline-secondary" type="button" disabled>申请已发送</button> }
+              @else if (friendState === 'pending_received') { <a class="btn btn-primary" routerLink="/chat/requests"><i class="bi bi-person-check"></i> 处理申请</a> }
+              @else { <button class="btn btn-primary" type="button" (click)="addFriend()"><i class="bi bi-person-plus"></i> 添加好友</button> }
+              @if (friendState !== 'self') { <button class="btn btn-outline-danger" type="button" (click)="report('user', user.id)"><i class="bi bi-flag"></i> 举报用户</button> }
+            </div>
+          </div>
+        </section>
+        <section class="profile-stats"><div><strong>{{ posts.length }}</strong><span>近期帖子</span></div><div><strong>{{ reviews.length }}</strong><span>课程评价</span></div><div><strong>{{ receivedLikes }}</strong><span>近期获赞</span></div><div><strong>{{ user.createdAt | dateOnly }}</strong><span>加入时间</span></div></section>
+        <div class="profile-columns">
+          <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>最近发帖</h2><span>{{ posts.length }} 条</span></div>@if (posts.length) { <div class="compact-list scroll-list">@for (post of posts; track post.id) { <a class="compact-row" [routerLink]="['/forum/posts', post.id]"><span>{{ post.title }}</span><em>{{ post.createdAt | timeAgo }}</em></a> }</div> } @else { <div class="empty-state small">还没有公开帖子。</div> }</section>
+          <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>课程评价</h2><span>{{ reviews.length }} 条</span></div>@if (reviews.length) { <div class="compact-list scroll-list">@for (review of reviews; track review.id) { <a class="compact-row" [routerLink]="['/courses', review.courseId]"><span>{{ review.courseName }}</span><em>{{ review.score | scoreText }}</em></a> }</div> } @else { <div class="empty-state small">还没有课程评价。</div> }</section>
+        </div>
+        <section class="activity-section">
+          <div class="list-toolbar"><h2>个人动态</h2><span>{{ activities.length }} 条可见</span></div>
+          @if (friendState === 'self') {
+            <form class="activity-composer" [formGroup]="activityForm" (ngSubmit)="createActivity()" enctype="multipart/form-data" novalidate>
+              <textarea class="form-control" rows="3" placeholder="写点近况，黄豆表情也可以" formControlName="content"></textarea>
+              <div class="activity-composer-tools"><div><label class="form-label" for="visibility">可见范围</label><select id="visibility" class="form-select" formControlName="visibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select></div><cb-emoji-drawer label="打开动态表情" (selected)="appendEmoji(activityForm.controls.content, $event)" /><div class="activity-file-field"><label class="activity-file-trigger" for="activityImages"><i class="bi bi-paperclip"></i><span>选择图片</span></label><input id="activityImages" class="visually-hidden" type="file" multiple accept="image/*" (change)="onActivityFiles($event)"></div><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> 发布动态</button></div>
+              <div class="form-help">最多 3 张图片，默认权限可在个人设置里修改。</div><div id="activityImagePreview" class="upload-preview compact">@for (preview of activityPreviews; track preview) { <img [src]="preview" alt="图片预览"> }</div>
+            </form>
+          }
+          @if (activities.length) {
+            <div class="activity-list">
+              @for (activity of pagedActivities; track activity.id) {
+                <article class="activity-item" id="activity-{{ activity.id }}">
+                  <div class="comment-head"><a [routerLink]="['/profiles', activity.author.id]"><cb-avatar [user]="activity.author" size="sm" /></a><div><a [routerLink]="['/profiles', activity.author.id]">{{ activity.author.nickname }}</a><span>{{ activity.createdAt | timeAgo }} · {{ visibilityLabels[activity.visibility] }}</span></div></div>
+                  <p [innerHTML]="activity.content | richText"></p>
+                  @if (activity.images.length) { <div class="activity-images image-count-{{ activity.images.length }}">@for (image of activity.images; track image.id) { <a [href]="image.url" target="_blank" rel="noreferrer"><img [src]="image.url" alt="动态图片" loading="lazy"></a> }</div> }
+                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeActivity(activity)"><i class="bi" [class.bi-hand-thumbs-up-fill]="activity.likedByCurrentUser" [class.bi-hand-thumbs-up]="!activity.likedByCurrentUser"></i> {{ activity.likeCount }}</button>@if (activity.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivity(activity)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity', activity.id)">举报</button> }</div>
+                  <form class="activity-comment-form" (submit)="$event.preventDefault(); commentActivity(activity, commentInput.value); commentInput.value = ''"><textarea #commentInput class="form-control" rows="2" maxlength="500" placeholder="写下评论"></textarea><div class="composer-toolbar compact"><button class="btn btn-sm btn-outline-primary" type="submit">评论</button></div></form>
+                  @if (activity.comments?.length) {
+                    <div class="reply-list">
+                      @for (comment of activity.comments; track comment.id) {
+                        <div class="reply-item">
+                          <strong>{{ comment.author.nickname }}</strong><span>{{ comment.createdAt | timeAgo }}</span>
+                          <p [innerHTML]="comment.content | richText"></p>
+                          <div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivityComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', comment.id)">举报</button> }</div>
+                          @if (activityReplyTarget?.id === comment.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityReplyInput.value, comment, comment); activityReplyInput.value = ''"><textarea #activityReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }
+                          @if (comment.replies?.length) {
+                            <div class="reply-list">
+                              @for (reply of comment.replies; track reply.id) {
+                                <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivityComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', reply.id)">举报</button> }</div>@if (activityReplyTarget?.id === reply.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityNestedReplyInput.value, comment, reply); activityNestedReplyInput.value = ''"><textarea #activityNestedReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }</div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+            <cb-pagination [page]="activitiesPage" [pageSize]="activitiesPageSize" [total]="activities.length" (pageChange)="activitiesPage = $event" />
+          } @else { <div class="empty-state small">还没有可见动态。</div> }
+        </section>
+      </div>
+    } @else { <div class="page-shell"><cb-loading text="正在加载个人主页" label="个人主页加载中" /></div> }
+  `,
+})
+export class ProfileDetailPage implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly profiles = inject(ProfileService);
+  private readonly api = inject(ApiService);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
+  readonly auth = inject(AuthService);
+  user: User | null = null;
+  posts: Post[] = [];
+  reviews: CourseReview[] = [];
+  receivedLikes = 0;
+  friendState = '';
+  level: User['level'] | null = null;
+  activities: Activity[] = [];
+  visibilityLabels: Record<string, string> = {};
+  activityFiles: File[] = [];
+  activityPreviews: string[] = [];
+  activityReplyTarget: ActivityComment | null = null;
+  activitiesPage = 1;
+  readonly activitiesPageSize = 8;
+  readonly activityForm = this.fb.nonNullable.group({ content: ['', [Validators.required, Validators.maxLength(1000)]], visibility: ['public'] });
+
+  get pagedActivities() {
+    return pageSlice(this.activities, this.activitiesPage, this.activitiesPageSize);
+  }
+
+  ngOnInit() {
+    this.route.paramMap.subscribe(() => this.load());
+  }
+
+  ngOnDestroy() {
+    this.clearActivityPreviews();
+  }
+
+  load() {
+    const param = this.route.snapshot.paramMap.get('id');
+    const id = param === 'me' ? this.auth.currentUser()?.id : Number(param);
+    if (!id) return;
+    this.profiles.detail(id).subscribe((data) => {
+      this.user = data.user;
+      this.posts = data.posts;
+      this.reviews = data.reviews;
+      this.receivedLikes = data.receivedLikes;
+      this.friendState = data.friendState;
+      this.level = data.level;
+      this.activities = data.activities;
+      const maxPage = Math.max(1, Math.ceil(this.activities.length / this.activitiesPageSize));
+      this.activitiesPage = Math.min(this.activitiesPage, maxPage);
+      this.visibilityLabels = data.visibilityLabels;
+      this.activityForm.controls.visibility.setValue(data.user.defaultActivityVisibility || 'public');
+    });
+  }
+
+  appendEmoji(control: { value: string; setValue: (value: string) => void }, emoji: string) {
+    control.setValue(`${control.value || ''}${emoji}`);
+  }
+
+  onActivityFiles(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const selected = Array.from(input.files ?? []).filter((file) => file.type.startsWith('image/'));
+    input.value = '';
+    const nextFiles = [...this.activityFiles, ...selected];
+    if (nextFiles.length > 3) this.toast.warning('最多只能选择 3 张图片。');
+    this.activityFiles = nextFiles.slice(0, 3);
+    this.refreshActivityPreviews(this.activityFiles);
+  }
+
+  createActivity() {
+    if (this.activityForm.invalid) return;
+    const form = new FormData();
+    form.set('content', this.activityForm.value.content || '');
+    form.set('visibility', this.activityForm.value.visibility || 'public');
+    this.activityFiles.forEach((file) => form.append('images', file));
+    this.profiles.createActivity(form).subscribe((response) => {
+      this.toast.success(response.message);
+      this.activityForm.controls.content.reset();
+      this.activityFiles = [];
+      this.clearActivityPreviews();
+      this.load();
+    });
+  }
+
+  private refreshActivityPreviews(files: File[]) {
+    this.clearActivityPreviews();
+    this.activityPreviews = files.filter((file) => file.type.startsWith('image/')).map((file) => URL.createObjectURL(file));
+  }
+
+  private clearActivityPreviews() {
+    this.activityPreviews.forEach((preview) => URL.revokeObjectURL(preview));
+    this.activityPreviews = [];
+  }
+
+  likeActivity(activity: Activity) {
+    this.profiles.likeActivity(activity.id).subscribe((response) => {
+      activity.likeCount = response.data.likeCount;
+      activity.likedByCurrentUser = response.data.liked;
+      this.toast.show(response.message, 'info');
+    });
+  }
+
+  commentActivity(activity: Activity, content: string, parent?: ActivityComment, replyTo?: ActivityComment) {
+    if (!content.trim()) return;
+    const root = parent?.parentId ? activity.comments?.find((item) => item.id === parent.parentId) || parent : parent;
+    this.profiles.commentActivity(activity.id, content.trim(), root?.id ?? null, replyTo?.id ?? parent?.id ?? null).subscribe((response) => {
+      this.toast.success(response.message);
+      this.activityReplyTarget = null;
+      this.load();
+    });
+  }
+
+  async deleteActivity(activity: Activity) {
+    if (!(await this.dialog.confirm({ title: '删除动态', message: '确定删除这条动态吗？', confirmText: '删除', tone: 'danger' }))) return;
+    this.profiles.deleteActivity(activity.id).subscribe((response) => {
+      this.toast.show(response.message, 'info');
+      this.load();
+    });
+  }
+
+  async deleteActivityComment(comment: ActivityComment) {
+    if (!(await this.dialog.confirm({ title: '删除评论', message: '确定删除这条评论吗？', confirmText: '删除', tone: 'danger' }))) return;
+    this.profiles.deleteActivityComment(comment.id).subscribe((response) => {
+      this.toast.show(response.message, 'info');
+      this.activityReplyTarget = null;
+      this.load();
+    });
+  }
+
+  addFriend() {
+    if (!this.user) return;
+    this.api.post('/chat/friends/' + this.user.id + '/requests', { message: '你好，想加你为好友。' }).subscribe((response) => {
+      this.toast.success(response.message);
+      this.load();
+    });
+  }
+
+  async report(targetType: string, targetId: number) {
+    const description = await this.dialog.prompt({ title: '提交举报', label: '举报说明（可选，最多 300 字）', maxLength: 300, textarea: true, confirmText: '提交' });
+    if (description === null) return;
+    this.profiles.report(targetType, targetId, { reason: 'other', description }).subscribe((response) => this.toast.success(response.message));
+  }
+}
+
+function pageSlice<T>(items: T[], page: number, pageSize: number) {
+  const start = (Math.max(1, page) - 1) * pageSize;
+  return items.slice(start, start + pageSize);
+}
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AvatarComponent, LoadingComponent],
+  template: `
+    @if (user) {
+      <div class="page-shell narrow">
+        <header class="tool-header"><div><h1>个人设置</h1><p>资料、头像、主页封面、动态权限和账号安全都在这里处理。</p></div><a class="btn btn-outline-secondary" [routerLink]="['/profiles', user.id]"><i class="bi bi-arrow-left"></i> 返回主页</a></header>
+        <div class="settings-stack">
+          <form class="form-surface" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate><div class="settings-section-head"><h2>基本资料</h2><span>帖子、评价和聊天里都会显示</span></div><div class="mb-3"><label class="form-label" for="nickname">昵称</label><div class="input-shell"><i class="bi bi-person"></i><input id="nickname" class="form-control" formControlName="nickname"></div></div><div class="mb-3"><label class="form-label" for="bio">个性签名</label><textarea id="bio" class="form-control" rows="4" formControlName="bio"></textarea></div><div class="mb-3"><label class="form-label" for="defaultVisibility">默认动态权限</label><select id="defaultVisibility" class="form-select" formControlName="defaultActivityVisibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select><div class="form-help">发布动态时会默认使用这个可见范围，也可以单条修改。</div></div><button class="btn btn-primary" type="submit">保存资料</button></form>
+          <div class="settings-grid">
+            <form class="form-surface" (submit)="$event.preventDefault(); uploadAvatar()" enctype="multipart/form-data" novalidate><div class="settings-section-head"><h2>头像</h2><span>注册时使用默认头像</span></div><div class="current-avatar"><cb-avatar [user]="user" size="xl" /></div><label class="form-label" for="avatar">头像</label><input id="avatar" class="form-control" type="file" accept="image/*" (change)="onAvatarFile($event)"><div class="form-help">支持 jpg、png、gif、webp，最大 2MB。</div><div id="avatarPreview" class="upload-preview compact">@if (avatarPreview) { <img [src]="avatarPreview" alt="头像预览"> }</div><button class="btn btn-outline-primary mt-3" type="submit">上传头像</button></form>
+            <form class="form-surface" (submit)="$event.preventDefault(); uploadCover()" enctype="multipart/form-data" novalidate><div class="settings-section-head"><h2>主页封面</h2><span>显示在个人主页顶部</span></div><div class="cover-preview" [style.background-image]="'url(' + user.coverImage + ')'"></div><label class="form-label" for="cover">主页封面</label><input id="cover" class="form-control" type="file" accept="image/*" (change)="onCoverFile($event)"><div class="form-help">建议使用横向图片，最大 5MB。</div><div id="coverPreview" class="upload-preview compact">@if (coverPreview) { <img [src]="coverPreview" alt="封面预览"> }</div><button class="btn btn-outline-primary mt-3" type="submit">上传封面</button></form>
+          </div>
+          <form class="form-surface" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate><div class="settings-section-head"><h2>修改密码</h2><span>修改成功后请使用新密码登录</span></div><div class="settings-grid inner"><div class="mb-3"><label class="form-label" for="oldPassword">旧密码</label><div class="input-shell"><i class="bi bi-lock"></i><input id="oldPassword" class="form-control" type="password" formControlName="oldPassword"></div></div><div class="mb-3"><label class="form-label" for="newPassword">新密码</label><div class="input-shell"><i class="bi bi-shield-lock"></i><input id="newPassword" class="form-control" type="password" formControlName="newPassword"></div></div><div class="mb-3"><label class="form-label" for="confirmPassword">确认新密码</label><div class="input-shell"><i class="bi bi-check2-square"></i><input id="confirmPassword" class="form-control" type="password" formControlName="confirmPassword"></div></div></div><button class="btn btn-outline-primary" type="submit">修改密码</button></form>
+          <section class="form-surface danger-zone"><div class="settings-section-head"><h2>注销账号</h2><span>普通用户需管理员审核，管理员不能注销</span></div>@if (user.isAdmin) { <div class="empty-state small">管理员账号不能提交注销申请。</div> } @else if (user.deactivationRequested) { <div class="empty-state small">注销申请已提交，管理员审核后会通知你。</div> } @else { <form [formGroup]="deactivationForm" (ngSubmit)="requestDeactivation()" novalidate><label class="form-label" for="deactivationReason">注销原因</label><textarea id="deactivationReason" class="form-control" rows="4" placeholder="请说明注销原因" formControlName="reason"></textarea><div class="form-help">审核通过后账号会停用，公开内容会保留归档。</div><button class="btn btn-outline-danger mt-3" type="submit">提交注销申请</button></form> }</section>
+        </div>
+      </div>
+    } @else {
+      <div class="page-shell narrow">
+        <cb-loading text="正在加载个人设置" label="个人设置加载中" />
+      </div>
+    }
+  `,
+})
+export class ProfileEditPage implements OnInit, OnDestroy {
+  private readonly fb = inject(FormBuilder);
+  private readonly profiles = inject(ProfileService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  user: User | null = null;
+  avatarFile: File | null = null;
+  coverFile: File | null = null;
+  avatarPreview: string | null = null;
+  coverPreview: string | null = null;
+  readonly profileForm = this.fb.nonNullable.group({ nickname: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(40)]], bio: ['', Validators.maxLength(180)], defaultActivityVisibility: ['public'] });
+  readonly passwordForm = this.fb.nonNullable.group({ oldPassword: ['', Validators.required], newPassword: ['', [Validators.required, Validators.minLength(6)]], confirmPassword: ['', Validators.required] });
+  readonly deactivationForm = this.fb.nonNullable.group({ reason: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(300)]] });
+
+  ngOnInit() {
+    this.load();
+  }
+
+  ngOnDestroy() {
+    this.clearPreview('avatar');
+    this.clearPreview('cover');
+  }
+
+  load() {
+    const id = this.auth.currentUser()?.id;
+    if (!id) return;
+    this.profiles.detail(id).subscribe((data) => {
+      this.user = data.user;
+      this.profileForm.patchValue({ nickname: data.user.nickname, bio: data.user.bio || '', defaultActivityVisibility: data.user.defaultActivityVisibility || 'public' });
+    });
+  }
+
+  onAvatarFile(event: Event) {
+    this.avatarFile = this.fileFrom(event, 2 * 1024 * 1024, '头像');
+    this.refreshPreview('avatar', this.avatarFile);
+  }
+
+  onCoverFile(event: Event) {
+    this.coverFile = this.fileFrom(event, 5 * 1024 * 1024, '主页封面');
+    this.refreshPreview('cover', this.coverFile);
+  }
+
+  private fileFrom(event: Event, maxSize: number, label: string) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] || null;
+    if (!file) return null;
+    if (!file.type.startsWith('image/')) {
+      input.value = '';
+      this.toast.warning('请选择图片文件。');
+      return null;
+    }
+    if (file.size > maxSize) {
+      input.value = '';
+      this.toast.warning(`${label}图片超过大小限制。`);
+      return null;
+    }
+    return file;
+  }
+
+  saveProfile() {
+    if (this.profileForm.invalid) return;
+    this.profiles.update(this.profileForm.getRawValue()).subscribe((response) => {
+      this.toast.success(response.message);
+      this.auth.refreshCounts().subscribe();
+      this.load();
+    });
+  }
+
+  uploadAvatar() {
+    if (!this.avatarFile) {
+      this.toast.warning('请先选择头像图片。');
+      return;
+    }
+    const form = new FormData();
+    form.set('avatar', this.avatarFile);
+    this.profiles.avatar(form).subscribe((response) => {
+      this.toast.success(response.message);
+      this.user = response.data;
+      this.avatarFile = null;
+      this.clearPreview('avatar');
+      this.resetFileInput('avatar');
+      this.auth.refreshCounts().subscribe();
+    });
+  }
+
+  uploadCover() {
+    if (!this.coverFile) {
+      this.toast.warning('请先选择主页封面图片。');
+      return;
+    }
+    const form = new FormData();
+    form.set('cover', this.coverFile);
+    this.profiles.cover(form).subscribe((response) => {
+      this.toast.success(response.message);
+      this.user = response.data;
+      this.coverFile = null;
+      this.clearPreview('cover');
+      this.resetFileInput('cover');
+      this.auth.refreshCounts().subscribe();
+    });
+  }
+
+  private refreshPreview(kind: 'avatar' | 'cover', file: File | null) {
+    this.clearPreview(kind);
+    if (!file || !file.type.startsWith('image/')) return;
+    const preview = URL.createObjectURL(file);
+    if (kind === 'avatar') {
+      this.avatarPreview = preview;
+    } else {
+      this.coverPreview = preview;
+    }
+  }
+
+  private clearPreview(kind: 'avatar' | 'cover') {
+    const preview = kind === 'avatar' ? this.avatarPreview : this.coverPreview;
+    if (preview) URL.revokeObjectURL(preview);
+    if (kind === 'avatar') {
+      this.avatarPreview = null;
+    } else {
+      this.coverPreview = null;
+    }
+  }
+
+  private resetFileInput(id: 'avatar' | 'cover') {
+    const input = document.getElementById(id) as HTMLInputElement | null;
+    if (input) input.value = '';
+  }
+
+  changePassword() {
+    if (this.passwordForm.invalid || this.passwordForm.value.newPassword !== this.passwordForm.value.confirmPassword) return;
+    this.profiles.password(this.passwordForm.getRawValue()).subscribe((response) => {
+      this.toast.success(response.message);
+      this.passwordForm.reset();
+    });
+  }
+
+  requestDeactivation() {
+    if (this.deactivationForm.invalid) return;
+    this.profiles.deactivation(this.deactivationForm.value.reason || '').subscribe((response) => {
+      this.toast.success(response.message);
+      this.load();
+    });
+  }
+}

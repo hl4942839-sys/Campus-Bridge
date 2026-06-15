@@ -1,0 +1,99 @@
+@if (auth.currentUser(); as user) {
+  <nav class="navbar navbar-expand-lg app-navbar sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand brand-mark" routerLink="/forum" aria-label="Campus Bridge 首页">
+        <span class="brand-icon"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+        <span>Campus Bridge</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="展开导航">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" routerLink="/forum" routerLinkActive="active"><i class="bi bi-chat-dots"></i> 论坛</a></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/courses" routerLinkActive="active"><i class="bi bi-star"></i> 课程评价</a></li>
+          <li class="nav-item">
+            <a class="nav-link nav-count" routerLink="/chat" routerLinkActive="active">
+              <i class="bi bi-people"></i> 好友聊天
+              @if (auth.navCounts().unreadChats) { <span>{{ auth.navCounts().unreadChats }}</span> }
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-count" routerLink="/notifications" routerLinkActive="active">
+              <i class="bi bi-bell"></i> 互动通知
+              @if (auth.navCounts().unreadNotifications) { <span>{{ auth.navCounts().unreadNotifications }}</span> }
+            </a>
+          </li>
+          @if (user.isAdmin) {
+            <li class="nav-item"><a class="nav-link" routerLink="/admin" routerLinkActive="active"><i class="bi bi-shield-check"></i> 管理后台</a></li>
+          }
+        </ul>
+        <div class="nav-actions">
+          <button class="icon-button" type="button" (click)="toggleTheme()" aria-label="切换深浅色模式" title="切换深浅色模式">
+            <i class="bi" [class.bi-sun]="isDark()" [class.bi-moon-stars]="!isDark()" aria-hidden="true"></i>
+          </button>
+          <a class="profile-chip" [routerLink]="['/profiles', user.id]">
+            <img [src]="user.avatar" [alt]="user.nickname + '的头像'">
+            <span>{{ user.nickname }}</span>
+          </a>
+          <button class="btn btn-outline-secondary btn-sm" type="button" (click)="logout()"><i class="bi bi-box-arrow-right"></i> 注销</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+}
+
+<main class="app-main overflow-x-hidden w-100">
+  <div class="flash-stack" aria-live="polite" aria-atomic="true">
+    @for (message of toast.messages(); track message.id) {
+      <div class="alert alert-{{ message.category }} alert-dismissible fade show" role="alert">
+        {{ message.text }}
+        <button type="button" class="btn-close" aria-label="关闭" (click)="toast.dismiss(message.id)"></button>
+      </div>
+    }
+  </div>
+  @if (routeLoading) {
+    <div class="page-shell router-loading">
+      <cb-loading text="正在切换页面" label="页面加载中" />
+    </div>
+  }
+  <router-outlet />
+</main>
+
+@if (dialog.state(); as modal) {
+  <div class="cb-dialog-overlay" (click)="dialog.cancel()">
+    <form class="cb-dialog-panel" role="dialog" aria-modal="true" [attr.aria-labelledby]="'cb-dialog-title-' + modal.id" (click)="$event.stopPropagation()" (submit)="$event.preventDefault(); dialog.accept()">
+      <header class="cb-dialog-head">
+        <h2 id="cb-dialog-title-{{ modal.id }}">{{ modal.title }}</h2>
+      </header>
+      <div class="cb-dialog-body">
+        @if (modal.message) { <p>{{ modal.message }}</p> }
+        @if (modal.kind === 'prompt') {
+          @if (modal.label) { <label class="form-label" for="cb-dialog-value-{{ modal.id }}">{{ modal.label }}</label> }
+          @if (modal.textarea) {
+            <textarea id="cb-dialog-value-{{ modal.id }}" class="form-control" rows="4" [value]="modal.value" [placeholder]="modal.placeholder" [attr.maxlength]="modal.maxLength" (input)="dialog.updateValue($any($event.target).value)" autofocus></textarea>
+          } @else {
+            <input id="cb-dialog-value-{{ modal.id }}" class="form-control" [value]="modal.value" [placeholder]="modal.placeholder" [attr.maxlength]="modal.maxLength" (input)="dialog.updateValue($any($event.target).value)" autofocus>
+          }
+          @if (modal.maxLength) { <div class="cb-dialog-counter">{{ modal.value.length }} / {{ modal.maxLength }}</div> }
+        }
+        @if (modal.kind === 'punishment') {
+          <label class="form-label" for="cb-dialog-choice-{{ modal.id }}">处罚类型</label>
+          <select id="cb-dialog-choice-{{ modal.id }}" class="form-select" [value]="modal.selectedValue" (change)="dialog.updateSelection($any($event.target).value)">
+            @for (choice of modal.choices; track choice.value) {
+              <option [value]="choice.value">{{ choice.label }}</option>
+            }
+          </select>
+          <label class="form-label" for="cb-dialog-reason-{{ modal.id }}">{{ modal.label }}</label>
+          <textarea id="cb-dialog-reason-{{ modal.id }}" class="form-control" rows="4" [value]="modal.value" [placeholder]="modal.placeholder" [attr.maxlength]="modal.maxLength" (input)="dialog.updateValue($any($event.target).value)" autofocus></textarea>
+          <div class="cb-dialog-counter">{{ modal.value.length }} / {{ modal.maxLength }}</div>
+        }
+        @if (modal.error) { <div class="form-error">{{ modal.error }}</div> }
+      </div>
+      <footer class="cb-dialog-actions">
+        <button class="btn btn-outline-secondary" type="button" (click)="dialog.cancel()">{{ modal.cancelText }}</button>
+        <button class="btn" [class.btn-primary]="modal.tone !== 'danger'" [class.btn-danger]="modal.tone === 'danger'" type="submit">{{ modal.confirmText }}</button>
+      </footer>
+    </form>
+  </div>
+}

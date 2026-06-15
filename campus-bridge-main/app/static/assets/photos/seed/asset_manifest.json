@@ -1,0 +1,218 @@
+{
+  "badminton": {
+    "key": "badminton",
+    "filename": "badminton.jpg",
+    "rel_path": "assets/photos/seed/badminton.jpg",
+    "title": "File:Students amenities centre from inside.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Students_amenities_centre_from_inside.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "MNYash"
+  },
+  "books_table": {
+    "key": "books_table",
+    "filename": "books-table.jpg",
+    "rel_path": "assets/photos/seed/books-table.jpg",
+    "title": "File:Stack of books on table.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Stack_of_books_on_table.jpg",
+    "license_name": "Public domain",
+    "artist": "Leon Brooks"
+  },
+  "bookstore": {
+    "key": "bookstore",
+    "filename": "bookstore.jpg",
+    "rel_path": "assets/photos/seed/bookstore.jpg",
+    "title": "File:Books on a shelf 2.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Books_on_a_shelf_2.jpg",
+    "license_name": "CC0",
+    "artist": "MarkBuckawicki"
+  },
+  "bulletin_board": {
+    "key": "bulletin_board",
+    "filename": "bulletin-board.jpg",
+    "rel_path": "assets/photos/seed/bulletin-board.jpg",
+    "title": "File:University of Washington Bothell - Campus Farm bulletin board.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:University_of_Washington_Bothell_-_Campus_Farm_bulletin_board.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Joe Mabel"
+  },
+  "cafeteria": {
+    "key": "cafeteria",
+    "filename": "cafeteria.jpg",
+    "rel_path": "assets/photos/seed/cafeteria.jpg",
+    "title": "File:Huazhong University of Science and Technology - eastern zone - cafeteria and student services center - P1040921.JPG",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Huazhong_University_of_Science_and_Technology_-_eastern_zone_-_cafeteria_and_student_services_center_-_P1040921.JPG",
+    "license_name": "CC BY-SA 3.0",
+    "artist": "User:Vmenkov"
+  },
+  "campus_bus": {
+    "key": "campus_bus",
+    "filename": "campus-bus.jpg",
+    "rel_path": "assets/photos/seed/campus-bus.jpg",
+    "title": "File:Pázmány Péter Catholic University, Student home. - Esztergom.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:P%C3%A1zm%C3%A1ny_P%C3%A9ter_Catholic_University,_Student_home._-_Esztergom.jpg",
+    "license_name": "CC BY-SA 3.0",
+    "artist": "Globetrotter19"
+  },
+  "campus_steps": {
+    "key": "campus_steps",
+    "filename": "campus-steps.jpg",
+    "rel_path": "assets/photos/seed/campus-steps.jpg",
+    "title": "File:Students and probably staff posed on the steps of the Territorial University main building entrance, Seattle, probably 1885 (WARNER 273).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Students_and_probably_staff_posed_on_the_steps_of_the_Territorial_University_main_building_entrance,_Seattle,_probably_1885_(WARNER_273).jpg",
+    "license_name": "Public domain",
+    "artist": "Unknown photographerUnknown photographer"
+  },
+  "campus_walk": {
+    "key": "campus_walk",
+    "filename": "campus-walk.jpg",
+    "rel_path": "assets/photos/seed/campus-walk.jpg",
+    "title": "File:Students walking through UNC campus.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Students_walking_through_UNC_campus.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Dennis Ludlow - Sharkshock"
+  },
+  "canteen_food": {
+    "key": "canteen_food",
+    "filename": "canteen-food.jpg",
+    "rel_path": "assets/photos/seed/canteen-food.jpg",
+    "title": "File:Hacettepe School Cafeteria Tray 3.png",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hacettepe_School_Cafeteria_Tray_3.png",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Themedick"
+  },
+  "classroom": {
+    "key": "classroom",
+    "filename": "classroom.jpg",
+    "rel_path": "assets/photos/seed/classroom.jpg",
+    "title": "File:Students in a university classroom in Tennessee 05.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Students_in_a_university_classroom_in_Tennessee_05.jpg",
+    "license_name": "CC BY 4.0",
+    "artist": "Harrison Keely"
+  },
+  "club_activity": {
+    "key": "club_activity",
+    "filename": "club-activity.jpg",
+    "rel_path": "assets/photos/seed/club-activity.jpg",
+    "title": "File:National Chung Cheng University activity center Chinese orchestra club.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:National_Chung_Cheng_University_activity_center_Chinese_orchestra_club.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Artificialworld01"
+  },
+  "computer_lab": {
+    "key": "computer_lab",
+    "filename": "computer-lab.jpg",
+    "rel_path": "assets/photos/seed/computer-lab.jpg",
+    "title": "File:Computer Room 403 in Lab Bldg of Foshan University (Beiyuan).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Computer_Room_403_in_Lab_Bldg_of_Foshan_University_(Beiyuan).jpg",
+    "license_name": "CC BY-SA 3.0",
+    "artist": "Caiguanhao"
+  },
+  "concert": {
+    "key": "concert",
+    "filename": "concert.jpg",
+    "rel_path": "assets/photos/seed/concert.jpg",
+    "title": "File:Students from across the United States conduct the final concert of the 10th Annual U.S. Army Band Conductors Workshop at the Rachel M. Schlesinger Concert Hall and Arts Center on July 18, 2025 in Alexandria, Virginia - 22.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Students_from_across_the_United_States_conduct_the_final_concert_of_the_10th_Annual_U.S._Army_Band_Conductors_Workshop_at_the_Rachel_M._Schlesinger_Concert_Hall_and_Arts_Center_on_July_18,_2025_in_Alexandria,_Virginia_-_22.jpg",
+    "license_name": "CC BY 4.0",
+    "artist": "usarmyband"
+  },
+  "dorm_room": {
+    "key": "dorm_room",
+    "filename": "dorm-room.jpg",
+    "rel_path": "assets/photos/seed/dorm-room.jpg",
+    "title": "File:Teachers' dormitory, University of Chittagong (01).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Teachers%27_dormitory,_University_of_Chittagong_(01).jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Moheen Reeyad"
+  },
+  "lab_equipment": {
+    "key": "lab_equipment",
+    "filename": "lab-equipment.jpg",
+    "rel_path": "assets/photos/seed/lab-equipment.jpg",
+    "title": "File:Oregon State University Students, at the Forest Products Laboratory (20240709-FS-AFK-00964).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Oregon_State_University_Students,_at_the_Forest_Products_Laboratory_(20240709-FS-AFK-00964).jpg",
+    "license_name": "Public domain",
+    "artist": "Forest Service Photography"
+  },
+  "lecture_hall": {
+    "key": "lecture_hall",
+    "filename": "lecture-hall.jpg",
+    "rel_path": "assets/photos/seed/lecture-hall.jpg",
+    "title": "File:STUDENTS OUTSIDE A LECTURE HALL AT THE HEBREW UNIVERSITY IN JERUSALEM. סטודנטים משוחחים באוניברסיטה העברית בהר הצופים, ירושלים.D10-093.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:STUDENTS_OUTSIDE_A_LECTURE_HALL_AT_THE_HEBREW_UNIVERSITY_IN_JERUSALEM._%D7%A1%D7%98%D7%95%D7%93%D7%A0%D7%98%D7%99%D7%9D_%D7%9E%D7%A9%D7%95%D7%97%D7%97%D7%99%D7%9D_%D7%91%D7%90%D7%95%D7%A0%D7%99%D7%91%D7%A8%D7%A1%D7%99%D7%98%D7%94_%D7%94%D7%A2%D7%91%D7%A8%D7%99%D7%AA_%D7%91%D7%94%D7%A8_%D7%94%D7%A6%D7%95%D7%A4%D7%99%D7%9D,_%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D.D10-093.jpg",
+    "license_name": "Public domain",
+    "artist": "Zoltan Kluger"
+  },
+  "library_study": {
+    "key": "library_study",
+    "filename": "library-study.jpg",
+    "rel_path": "assets/photos/seed/library-study.jpg",
+    "title": "File:Library in basement of Plassey House, with study facilities, with two unidentified students (9369048459).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Library_in_basement_of_Plassey_House,_with_study_facilities,_with_two_unidentified_students_(9369048459).jpg",
+    "license_name": "No restrictions",
+    "artist": "Glucksman Library"
+  },
+  "lost_keys": {
+    "key": "lost_keys",
+    "filename": "lost-keys.jpg",
+    "rel_path": "assets/photos/seed/lost-keys.jpg",
+    "title": "File:Close-up of keys.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Close-up_of_keys.jpg",
+    "license_name": "CC BY 2.0",
+    "artist": "martinak15 from United States"
+  },
+  "night_campus": {
+    "key": "night_campus",
+    "filename": "night-campus.jpg",
+    "rel_path": "assets/photos/seed/night-campus.jpg",
+    "title": "File:Jubilee Campus MMB A3 Atrium.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Jubilee_Campus_MMB_A3_Atrium.jpg",
+    "license_name": "CC BY-SA 3.0",
+    "artist": "mattbuck (category)"
+  },
+  "presentation": {
+    "key": "presentation",
+    "filename": "presentation.jpg",
+    "rel_path": "assets/photos/seed/presentation.jpg",
+    "title": "File:Sustainable Portable Classroom - The Learning Kit.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Sustainable_Portable_Classroom_-_The_Learning_Kit.jpg",
+    "license_name": "CC BY 3.0",
+    "artist": "Drexel University Design Charrette"
+  },
+  "rainy_campus": {
+    "key": "rainy_campus",
+    "filename": "rainy-campus.jpg",
+    "rel_path": "assets/photos/seed/rainy-campus.jpg",
+    "title": "File:Rain Pavilion 2.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rain_Pavilion_2.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Set in Stone Project"
+  },
+  "sports_field": {
+    "key": "sports_field",
+    "filename": "sports-field.jpg",
+    "rel_path": "assets/photos/seed/sports-field.jpg",
+    "title": "File:Governor Visits University of Maryland Football Team (36526139690).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Governor_Visits_University_of_Maryland_Football_Team_(36526139690).jpg",
+    "license_name": "CC BY 2.0",
+    "artist": "Maryland GovPics"
+  },
+  "student_center": {
+    "key": "student_center",
+    "filename": "student-center.jpg",
+    "rel_path": "assets/photos/seed/student-center.jpg",
+    "title": "File:Schine Student Center spiral (Syracuse University) 01.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Schine_Student_Center_spiral_(Syracuse_University)_01.jpg",
+    "license_name": "CC BY-SA 4.0",
+    "artist": "Kiran891"
+  },
+  "study_table": {
+    "key": "study_table",
+    "filename": "study-table.jpg",
+    "rel_path": "assets/photos/seed/study-table.jpg",
+    "title": "File:Interior of University of Texas at Arlington Library (10003724).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Interior_of_University_of_Texas_at_Arlington_Library_(10003724).jpg",
+    "license_name": "CC BY 4.0",
+    "artist": "University of Texas at Arlington Photograph Collection"
+  }
+}
