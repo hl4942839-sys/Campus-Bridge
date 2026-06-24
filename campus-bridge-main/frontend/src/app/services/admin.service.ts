@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { ApiService } from '../core/api.service';
 import { PaginationMeta } from '../models';
 
@@ -10,13 +11,18 @@ interface PunishmentListPayload {
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly api = inject(ApiService);
+  private readonly http = inject(HttpClient);
 
   dashboard() {
     return this.api.get<any>('/admin/dashboard');
   }
 
-  reports(status = 'pending', page = 1, pageSize = 20) {
-    return this.api.get<any>('/admin/reports', { status, page, pageSize });
+  analytics() {
+    return this.api.get<any>('/admin/analytics');
+  }
+
+  reports(params: { status?: string; targetType?: string; reporter?: string; page?: number; pageSize?: number } = {}) {
+    return this.api.get<any>('/admin/reports', params);
   }
 
   handleReport(id: number, action: string, adminNote = '') {
@@ -27,8 +33,8 @@ export class AdminService {
     return this.api.post<any>(`/admin/reports/${id}/punish`, { punishmentType, reason });
   }
 
-  users(q = '', page = 1, pageSize = 20) {
-    return this.api.get<any>('/admin/users', { q, page, pageSize });
+  users(params: { q?: string; role?: string; status?: string; page?: number; pageSize?: number } = {}) {
+    return this.api.get<any>('/admin/users', params);
   }
 
   punishUser(id: number, punishmentType: string, reason: string) {
@@ -39,27 +45,35 @@ export class AdminService {
     return this.api.post<any>(`/admin/users/${id}/deactivation/${action}`);
   }
 
-  posts(q = '', page = 1, pageSize = 20) {
-    return this.api.get<any>('/admin/posts', { q, page, pageSize });
+  posts(params: { q?: string; categoryId?: number | null; status?: string; page?: number; pageSize?: number } = {}) {
+    return this.api.get<any>('/admin/posts', params);
   }
 
   deletePost(id: number) {
     return this.api.delete<null>(`/admin/posts/${id}`);
   }
 
-  comments(q = '', page = 1, pageSize = 20) {
-    return this.api.get<any>('/admin/comments', { q, page, pageSize });
+  comments(params: { q?: string; status?: string; page?: number; pageSize?: number } = {}) {
+    return this.api.get<any>('/admin/comments', params);
   }
 
   deleteComment(id: number) {
     return this.api.delete<null>(`/admin/comments/${id}`);
   }
 
-  punishments(page = 1, pageSize = 20) {
-    return this.api.get<PunishmentListPayload>('/admin/punishments', { page, pageSize });
+  punishments(params: { q?: string; type?: string; status?: string; page?: number; pageSize?: number } = {}) {
+    return this.api.get<PunishmentListPayload>('/admin/punishments', params);
   }
 
   releasePunishment(id: number) {
     return this.api.post<null>(`/admin/punishments/${id}/release`);
+  }
+
+  exportDataset(dataset: string, format: 'xlsx' | 'pdf') {
+    return this.http.get(`/api/admin/exports/${dataset}.${format}`, {
+      responseType: 'blob',
+      observe: 'response',
+      withCredentials: true,
+    });
   }
 }

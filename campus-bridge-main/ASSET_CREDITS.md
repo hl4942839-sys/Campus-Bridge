@@ -1,5 +1,12 @@
 # Asset Credits
 
+## 2026-06 auth motion refresh assets
+
+The authentication redesign uses local auth-specific copies of previously sourced real campus photos. Files are mirrored under `app/static/assets/photos/auth/` and `frontend/public/static/assets/photos/auth/`.
+
+- `auth/campus-bridge-welcome.jpg`: copied from `campus/campus-archway-students.jpg`, "Students walking through a university campus archway" by Brelyn Bashrum, Unsplash, `https://unsplash.com/photos/students-walking-through-a-university-campus-archway-MUiv880yORo`.
+- `auth/campus-library-register.jpg`: copied from `courses/courses-library-suzzallo.jpg`, "Students study in a beautiful, large library." by Zoshua Colah, Unsplash, `https://unsplash.com/photos/students-study-in-a-beautiful-large-library-Ma7aOy5mMp0`.
+
 ## 2026-06 visual refresh assets
 
 All images below were downloaded from Unsplash and stored locally under `app/static/assets/photos/`.
@@ -11,6 +18,7 @@ All images below were downloaded from Unsplash and stored locally under `app/sta
 - `profile/profile-campus-steps.jpg`: "People walking up steps of a university campus building." by Jeremy Huang, Unsplash, `https://unsplash.com/photos/people-walking-up-steps-of-a-university-campus-building-_LNcnvSwCPo`.
 - `chat/chat-campus-building.jpg`: "People walking near Paccar Hall University of Washington during daytime" by Wonderlane, Unsplash, `https://unsplash.com/photos/people-walking-near-paccar-hall-university-of-washington-during-daytime-6zlgM-GUd6I`.
 - `detail/campus-student-center.jpg`: campus study table photo by Jaykumar Bherwani, Unsplash, `https://unsplash.com/photos/Dg8WzlOE1as` (download filename: `jaykumar-bherwani-Dg8WzlOE1as-unsplash.jpg`).
+- `admin/admin-statistics-banner.jpg`: "Desk with calculator, charts and pencil" by CHT GSML, Unsplash, `https://unsplash.com/photos/desk-with-calculator-charts-and-pencil-dspKrJYp644`.
 
 本项目使用外部公开图片作为课程演示素材，并通过 CSS 进行稳定比例裁切。
 

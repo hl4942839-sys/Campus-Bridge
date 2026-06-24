@@ -45,6 +45,10 @@ export class ProfileService {
     return this.api.post<Activity>('/profiles/activities', form);
   }
 
+  updateActivity(id: number, payload: { content: string; visibility: string }) {
+    return this.api.patch<Activity>(`/profiles/activities/${id}`, payload);
+  }
+
   likeActivity(id: number) {
     return this.api.post<{ likeCount: number; liked: boolean }>(`/profiles/activities/${id}/like`);
   }

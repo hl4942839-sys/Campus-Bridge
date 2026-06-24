@@ -231,14 +231,19 @@ def _clean_course_payload(payload: dict):
 def admin_index():
     q = request.args.get("q", "").strip()
     include_deleted = request.args.get("includeDeleted", "1") != "0"
+    course_status = request.args.get("courseStatus", "").strip()
     query = Course.query
-    if not include_deleted:
+    if course_status == "active":
+        query = query.filter_by(is_deleted=False)
+    elif course_status == "deleted":
+        query = query.filter_by(is_deleted=True)
+    elif not include_deleted:
         query = query.filter_by(is_deleted=False)
     if q:
         like = f"%{q}%"
         query = query.filter(or_(Course.name.ilike(like), Course.teacher.ilike(like), Course.department.ilike(like)))
     courses, pagination = paginate_query(query.order_by(Course.created_at.desc()))
-    return api_response({"courses": _serialize_course_list(courses), "q": q, "pagination": pagination})
+    return api_response({"courses": _serialize_course_list(courses), "q": q, "courseStatus": course_status or "all", "pagination": pagination})
 
 
 @bp.post("")

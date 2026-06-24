@@ -1,8 +1,8 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { Course, CourseReply, CourseReview } from '../models';
@@ -18,7 +18,7 @@ import { AvatarComponent, EmojiDrawerComponent, LoadingComponent, PaginationComp
   template: `
     <div class="page-shell">
       <header class="tool-header image-header course-header"><div><h1>课程评价</h1><p>按课程名或老师搜索，查看平均分、评价人数和最新反馈。</p></div></header>
-      <form class="toolbar-surface" (submit)="$event.preventDefault(); load()">
+      <form class="toolbar-surface" (submit)="$event.preventDefault(); applySearch()">
         <div class="search-row">
           <input class="form-control" type="search" [formControl]="q" placeholder="搜索课程名、老师或院系">
           <select class="form-select" [formControl]="sort" aria-label="排序方式"><option value="latest">最新加入</option><option value="score">评分最高</option><option value="reviews">评价最多</option></select>
@@ -68,6 +68,8 @@ import { AvatarComponent, EmojiDrawerComponent, LoadingComponent, PaginationComp
 export class CourseListPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly coursesApi = inject(CourseService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   courses: Course[] = [];
   loading = true;
   coursesPage = 1;
@@ -80,9 +82,17 @@ export class CourseListPage implements OnInit {
   }
 
   ngOnInit() {
-    this.load();
-    this.q.valueChanges.pipe(debounceTime(350), distinctUntilChanged()).subscribe(() => this.load());
-    this.sort.valueChanges.subscribe(() => this.load());
+    this.route.queryParamMap.subscribe((params) => {
+      const q = params.get('q') || '';
+      const sort = params.get('sort') || 'latest';
+      if (this.q.value !== q) this.q.setValue(q, { emitEvent: false });
+      if (this.sort.value !== sort) this.sort.setValue(sort, { emitEvent: false });
+      this.load();
+    });
+  }
+
+  applySearch() {
+    this.router.navigate(['/courses'], { queryParams: { q: this.q.value.trim() || null, sort: this.sort.value === 'latest' ? null : this.sort.value } });
   }
 
   load() {
@@ -137,9 +147,9 @@ export class CourseListPage implements OnInit {
                   <div class="comment-head"><a [routerLink]="['/profiles', review.author.id]"><cb-avatar [user]="review.author" size="sm" /></a><div><a [routerLink]="['/profiles', review.author.id]">{{ review.author.nickname }}</a><span>{{ review.createdAt | timeAgo }}</span></div></div>
                   <div class="review-score"><cb-stars [score]="review.score" /> <span>{{ review.score | scoreText }}</span></div>
                   <p [innerHTML]="review.content | richText"></p>
-                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeReview(review)"><i class="bi bi-hand-thumbs-up"></i> {{ review.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = review">回复</button>@if (review.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteReview(review)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('review', review.id)">举报</button> }</div>
+                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeReview(review)"><i class="bi bi-hand-thumbs-up"></i> {{ review.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = review">回复</button>@if (canDeleteReview(review)) { <button class="link-button danger" type="button" (click)="deleteReview(review)"><i class="bi bi-trash3"></i> 删除</button> } @else { <button class="link-button danger" type="button" (click)="report('review', review.id)"><i class="bi bi-flag"></i> 举报</button> }</div>
                   @if (replyTarget?.id === review.id) { <form class="reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(review)"><textarea class="form-control" rows="2" formControlName="content" placeholder="写下回复"></textarea><div class="composer-toolbar compact"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit">回复</button></div></form> }
-                  @if (review.replies?.length) { <div class="reply-list">@for (reply of review.replies; track reply.id) { <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeReply(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button>@if (reply.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteReply(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('reply', reply.id)">举报</button> }</div></div> }</div> }
+                  @if (review.replies?.length) { <div class="reply-list">@for (reply of review.replies; track reply.id) { <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeReply(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button>@if (canDeleteReply(reply)) { <button class="link-button danger" type="button" (click)="deleteReply(reply)"><i class="bi bi-trash3"></i> 删除</button> } @else { <button class="link-button danger" type="button" (click)="report('reply', reply.id)"><i class="bi bi-flag"></i> 举报</button> }</div></div> }</div> }
                 </article>
               }
             </div>
@@ -260,6 +270,16 @@ export class CourseDetailPage implements OnInit {
     const description = await this.dialog.prompt({ title: '提交举报', label: '举报说明（可选，最多 300 字）', maxLength: 300, textarea: true, confirmText: '提交' });
     if (description === null) return;
     this.coursesApi.report(targetType, targetId, { reason: 'other', description }).subscribe((response) => this.toast.success(response.message));
+  }
+
+  canDeleteReview(review: CourseReview) {
+    const user = this.auth.currentUser();
+    return !!user && (user.isAdmin || review.author.id === user.id);
+  }
+
+  canDeleteReply(reply: CourseReply) {
+    const user = this.auth.currentUser();
+    return !!user && (user.isAdmin || reply.author.id === user.id);
   }
 }
 

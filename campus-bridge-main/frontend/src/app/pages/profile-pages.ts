@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
@@ -11,11 +11,11 @@ import { ProfileService } from '../services/profile.service';
 import { ApiService } from '../core/api.service';
 import { RichTextPipe } from '../shared/rich-text.pipe';
 import { DateOnlyPipe, ScoreTextPipe, TimeAgoPipe } from '../shared/pipes';
-import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PaginationComponent } from '../shared/ui';
+import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PageErrorComponent, PaginationComponent } from '../shared/ui';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, TimeAgoPipe, DateOnlyPipe, ScoreTextPipe, AvatarComponent, LevelBadgeComponent, EmojiDrawerComponent, LoadingComponent, PaginationComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, TimeAgoPipe, DateOnlyPipe, ScoreTextPipe, AvatarComponent, LevelBadgeComponent, EmojiDrawerComponent, LoadingComponent, PageErrorComponent, PaginationComponent],
   template: `
     @if (user) {
       <div class="page-shell">
@@ -23,7 +23,19 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
           <div class="profile-cover" [style.background-image]="'linear-gradient(90deg, rgba(16, 32, 31, 0.72), rgba(16, 32, 31, 0.08)), url(' + user.coverImage + ')'"></div>
           <div class="profile-main">
             <cb-avatar [user]="user" size="xl" />
-            <div class="profile-copy"><div class="profile-title-row"><h1>{{ user.nickname }}</h1><cb-level [user]="user" /></div><p>@{{ user.username }} · {{ user.bio || '这个同学还没有写签名。' }}</p><div class="exp-line"><div class="progress" aria-label="经验进度"><div class="progress-bar" [style.width.%]="level?.progress || user.level.progress"></div></div><span>{{ user.experience }} 经验</span></div></div>
+            <div class="profile-copy">
+              <div class="profile-title-row"><h1>{{ user.nickname }}</h1><cb-level [user]="user" /></div>
+              <p>@{{ user.username }} · {{ user.bio || '这个同学还没有写签名。' }}</p>
+            </div>
+            <div class="profile-summary-row">
+              <div class="exp-line"><div class="progress" aria-label="经验进度"><div class="progress-bar" [style.width.%]="level?.progress || user.level.progress"></div></div><span>{{ user.experience }} 经验</span></div>
+              <section class="profile-stats profile-stats-inline" aria-label="个人统计">
+                <div><strong>{{ posts.length }}</strong><span>近期帖子</span></div>
+                <div><strong>{{ reviews.length }}</strong><span>课程评价</span></div>
+                <div><strong>{{ receivedLikes }}</strong><span>近期获赞</span></div>
+                <div><strong>{{ user.createdAt | dateOnly }}</strong><span>加入时间</span></div>
+              </section>
+            </div>
             <div class="profile-actions">
               @if (friendState === 'self') { <a class="btn btn-primary" routerLink="/profiles/me/edit"><i class="bi bi-gear"></i> 个人设置</a> }
               @else if (friendState === 'friends') { <a class="btn btn-primary" [routerLink]="['/chat', user.id]"><i class="bi bi-chat-dots"></i> 发消息</a> }
@@ -34,7 +46,6 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
             </div>
           </div>
         </section>
-        <section class="profile-stats"><div><strong>{{ posts.length }}</strong><span>近期帖子</span></div><div><strong>{{ reviews.length }}</strong><span>课程评价</span></div><div><strong>{{ receivedLikes }}</strong><span>近期获赞</span></div><div><strong>{{ user.createdAt | dateOnly }}</strong><span>加入时间</span></div></section>
         <div class="profile-columns">
           <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>最近发帖</h2><span>{{ posts.length }} 条</span></div>@if (posts.length) { <div class="compact-list scroll-list">@for (post of posts; track post.id) { <a class="compact-row" [routerLink]="['/forum/posts', post.id]"><span>{{ post.title }}</span><em>{{ post.createdAt | timeAgo }}</em></a> }</div> } @else { <div class="empty-state small">还没有公开帖子。</div> }</section>
           <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>课程评价</h2><span>{{ reviews.length }} 条</span></div>@if (reviews.length) { <div class="compact-list scroll-list">@for (review of reviews; track review.id) { <a class="compact-row" [routerLink]="['/courses', review.courseId]"><span>{{ review.courseName }}</span><em>{{ review.score | scoreText }}</em></a> }</div> } @else { <div class="empty-state small">还没有课程评价。</div> }</section>
@@ -53,9 +64,16 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
               @for (activity of pagedActivities; track activity.id) {
                 <article class="activity-item" id="activity-{{ activity.id }}">
                   <div class="comment-head"><a [routerLink]="['/profiles', activity.author.id]"><cb-avatar [user]="activity.author" size="sm" /></a><div><a [routerLink]="['/profiles', activity.author.id]">{{ activity.author.nickname }}</a><span>{{ activity.createdAt | timeAgo }} · {{ visibilityLabels[activity.visibility] }}</span></div></div>
-                  <p [innerHTML]="activity.content | richText"></p>
+                  @if (editingActivityId === activity.id) {
+                    <form class="activity-edit-form" [formGroup]="activityEditForm" (ngSubmit)="saveActivityEdit(activity)" novalidate>
+                      <textarea class="form-control" rows="3" formControlName="content"></textarea>
+                      <div class="activity-edit-tools"><select class="form-select" formControlName="visibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select><button class="btn btn-sm btn-primary" type="submit" [disabled]="activitySaving">保存</button><button class="btn btn-sm btn-link" type="button" (click)="cancelActivityEdit()">取消</button></div>
+                    </form>
+                  } @else {
+                    <p [innerHTML]="activity.content | richText"></p>
+                  }
                   @if (activity.images.length) { <div class="activity-images image-count-{{ activity.images.length }}">@for (image of activity.images; track image.id) { <a [href]="image.url" target="_blank" rel="noreferrer"><img [src]="image.url" alt="动态图片" loading="lazy"></a> }</div> }
-                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeActivity(activity)"><i class="bi" [class.bi-hand-thumbs-up-fill]="activity.likedByCurrentUser" [class.bi-hand-thumbs-up]="!activity.likedByCurrentUser"></i> {{ activity.likeCount }}</button>@if (activity.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivity(activity)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity', activity.id)">举报</button> }</div>
+                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeActivity(activity)"><i class="bi" [class.bi-hand-thumbs-up-fill]="activity.likedByCurrentUser" [class.bi-hand-thumbs-up]="!activity.likedByCurrentUser"></i> {{ activity.likeCount }}</button>@if (activity.author.id === auth.currentUser()?.id) { <button class="link-button" type="button" (click)="startActivityEdit(activity)">编辑</button><button class="link-button danger" type="button" (click)="deleteActivity(activity)">删除</button> } @else if (auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivity(activity)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity', activity.id)">举报</button> }</div>
                   <form class="activity-comment-form" (submit)="$event.preventDefault(); commentActivity(activity, commentInput.value); commentInput.value = ''"><textarea #commentInput class="form-control" rows="2" maxlength="500" placeholder="写下评论"></textarea><div class="composer-toolbar compact"><button class="btn btn-sm btn-outline-primary" type="submit">评论</button></div></form>
                   @if (activity.comments?.length) {
                     <div class="reply-list">
@@ -63,12 +81,12 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
                         <div class="reply-item">
                           <strong>{{ comment.author.nickname }}</strong><span>{{ comment.createdAt | timeAgo }}</span>
                           <p [innerHTML]="comment.content | richText"></p>
-                          <div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivityComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', comment.id)">举报</button> }</div>
+                          <div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivityComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', comment.id)">举报</button> }</div>
                           @if (activityReplyTarget?.id === comment.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityReplyInput.value, comment, comment); activityReplyInput.value = ''"><textarea #activityReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }
                           @if (comment.replies?.length) {
                             <div class="reply-list">
                               @for (reply of comment.replies; track reply.id) {
-                                <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteActivityComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', reply.id)">举报</button> }</div>@if (activityReplyTarget?.id === reply.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityNestedReplyInput.value, comment, reply); activityNestedReplyInput.value = ''"><textarea #activityNestedReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }</div>
+                                <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivityComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', reply.id)">举报</button> }</div>@if (activityReplyTarget?.id === reply.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityNestedReplyInput.value, comment, reply); activityNestedReplyInput.value = ''"><textarea #activityNestedReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }</div>
                               }
                             </div>
                           }
@@ -83,7 +101,7 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
           } @else { <div class="empty-state small">还没有可见动态。</div> }
         </section>
       </div>
-    } @else { <div class="page-shell"><cb-loading text="正在加载个人主页" label="个人主页加载中" /></div> }
+    } @else if (errorMessage) { <div class="page-shell"><cb-page-error [message]="errorMessage" (retry)="load()" /></div> } @else { <div class="page-shell"><cb-loading text="正在加载个人主页" label="个人主页加载中" /></div> }
   `,
 })
 export class ProfileDetailPage implements OnInit, OnDestroy {
@@ -109,6 +127,10 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
   activitiesPage = 1;
   readonly activitiesPageSize = 8;
   readonly activityForm = this.fb.nonNullable.group({ content: ['', [Validators.required, Validators.maxLength(1000)]], visibility: ['public'] });
+  readonly activityEditForm = this.fb.nonNullable.group({ content: ['', [Validators.required, Validators.maxLength(1000)]], visibility: ['public'] });
+  errorMessage = '';
+  editingActivityId: number | null = null;
+  activitySaving = false;
 
   get pagedActivities() {
     return pageSlice(this.activities, this.activitiesPage, this.activitiesPageSize);
@@ -126,7 +148,14 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
     const param = this.route.snapshot.paramMap.get('id');
     const id = param === 'me' ? this.auth.currentUser()?.id : Number(param);
     if (!id) return;
-    this.profiles.detail(id).subscribe((data) => {
+    this.errorMessage = '';
+    this.profiles.detail(id).pipe(
+      catchError(() => {
+        this.user = null;
+        this.errorMessage = '个人主页加载失败，请稍后重试。';
+        return EMPTY;
+      }),
+    ).subscribe((data) => {
       this.user = data.user;
       this.posts = data.posts;
       this.reviews = data.reviews;
@@ -198,6 +227,27 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
     });
   }
 
+  startActivityEdit(activity: Activity) {
+    this.editingActivityId = activity.id;
+    this.activityEditForm.setValue({ content: activity.content, visibility: activity.visibility });
+  }
+
+  cancelActivityEdit() {
+    this.editingActivityId = null;
+    this.activityEditForm.reset({ content: '', visibility: 'public' });
+  }
+
+  saveActivityEdit(activity: Activity) {
+    if (this.activityEditForm.invalid || this.activitySaving) return;
+    this.activitySaving = true;
+    this.profiles.updateActivity(activity.id, this.activityEditForm.getRawValue()).pipe(finalize(() => (this.activitySaving = false))).subscribe((response) => {
+      this.toast.success(response.message);
+      const index = this.activities.findIndex((item) => item.id === activity.id);
+      if (index >= 0) this.activities[index] = response.data;
+      this.cancelActivityEdit();
+    });
+  }
+
   async deleteActivity(activity: Activity) {
     if (!(await this.dialog.confirm({ title: '删除动态', message: '确定删除这条动态吗？', confirmText: '删除', tone: 'danger' }))) return;
     this.profiles.deleteActivity(activity.id).subscribe((response) => {
@@ -237,7 +287,7 @@ function pageSlice<T>(items: T[], page: number, pageSize: number) {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, AvatarComponent, LoadingComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AvatarComponent, LoadingComponent, PageErrorComponent],
   template: `
     @if (user) {
       <div class="page-shell narrow">
@@ -251,6 +301,10 @@ function pageSlice<T>(items: T[], page: number, pageSize: number) {
           <form class="form-surface" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate><div class="settings-section-head"><h2>修改密码</h2><span>修改成功后请使用新密码登录</span></div><div class="settings-grid inner"><div class="mb-3"><label class="form-label" for="oldPassword">旧密码</label><div class="input-shell"><i class="bi bi-lock"></i><input id="oldPassword" class="form-control" type="password" formControlName="oldPassword"></div></div><div class="mb-3"><label class="form-label" for="newPassword">新密码</label><div class="input-shell"><i class="bi bi-shield-lock"></i><input id="newPassword" class="form-control" type="password" formControlName="newPassword"></div></div><div class="mb-3"><label class="form-label" for="confirmPassword">确认新密码</label><div class="input-shell"><i class="bi bi-check2-square"></i><input id="confirmPassword" class="form-control" type="password" formControlName="confirmPassword"></div></div></div><button class="btn btn-outline-primary" type="submit">修改密码</button></form>
           <section class="form-surface danger-zone"><div class="settings-section-head"><h2>注销账号</h2><span>普通用户需管理员审核，管理员不能注销</span></div>@if (user.isAdmin) { <div class="empty-state small">管理员账号不能提交注销申请。</div> } @else if (user.deactivationRequested) { <div class="empty-state small">注销申请已提交，管理员审核后会通知你。</div> } @else { <form [formGroup]="deactivationForm" (ngSubmit)="requestDeactivation()" novalidate><label class="form-label" for="deactivationReason">注销原因</label><textarea id="deactivationReason" class="form-control" rows="4" placeholder="请说明注销原因" formControlName="reason"></textarea><div class="form-help">审核通过后账号会停用，公开内容会保留归档。</div><button class="btn btn-outline-danger mt-3" type="submit">提交注销申请</button></form> }</section>
         </div>
+      </div>
+    } @else if (errorMessage) {
+      <div class="page-shell narrow">
+        <cb-page-error [message]="errorMessage" (retry)="load()" />
       </div>
     } @else {
       <div class="page-shell narrow">
@@ -269,6 +323,7 @@ export class ProfileEditPage implements OnInit, OnDestroy {
   coverFile: File | null = null;
   avatarPreview: string | null = null;
   coverPreview: string | null = null;
+  errorMessage = '';
   readonly profileForm = this.fb.nonNullable.group({ nickname: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(40)]], bio: ['', Validators.maxLength(180)], defaultActivityVisibility: ['public'] });
   readonly passwordForm = this.fb.nonNullable.group({ oldPassword: ['', Validators.required], newPassword: ['', [Validators.required, Validators.minLength(6)]], confirmPassword: ['', Validators.required] });
   readonly deactivationForm = this.fb.nonNullable.group({ reason: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(300)]] });
@@ -285,7 +340,14 @@ export class ProfileEditPage implements OnInit, OnDestroy {
   load() {
     const id = this.auth.currentUser()?.id;
     if (!id) return;
-    this.profiles.detail(id).subscribe((data) => {
+    this.errorMessage = '';
+    this.profiles.detail(id).pipe(
+      catchError(() => {
+        this.user = null;
+        this.errorMessage = '个人设置加载失败，请稍后重试。';
+        return EMPTY;
+      }),
+    ).subscribe((data) => {
       this.user = data.user;
       this.profileForm.patchValue({ nickname: data.user.nickname, bio: data.user.bio || '', defaultActivityVisibility: data.user.defaultActivityVisibility || 'public' });
     });

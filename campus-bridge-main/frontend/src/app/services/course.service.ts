@@ -11,6 +11,7 @@ interface CourseListPayload {
 interface AdminCourseListPayload {
   courses: Course[];
   q: string;
+  courseStatus?: string;
   pagination: PaginationMeta;
 }
 
@@ -29,7 +30,7 @@ export class CourseService {
     return this.api.get<CourseListPayload>('/courses', params);
   }
 
-  adminList(params: { q?: string; includeDeleted?: boolean; page?: number; pageSize?: number } = {}) {
+  adminList(params: { q?: string; includeDeleted?: boolean; courseStatus?: string; page?: number; pageSize?: number } = {}) {
     return this.api.get<AdminCourseListPayload>('/courses/admin', params);
   }
 

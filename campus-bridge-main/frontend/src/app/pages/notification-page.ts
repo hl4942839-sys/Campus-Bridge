@@ -31,7 +31,9 @@ import { LoadingComponent, PaginationComponent } from '../shared/ui';
             </div>
           }
         </div>
-        <cb-pagination [page]="noticesPage" [pageSize]="noticesPageSize" [total]="notices.length" (pageChange)="noticesPage = $event" />
+        @if (notices.length > noticesPageSize) {
+          <cb-pagination [page]="noticesPage" [pageSize]="noticesPageSize" [total]="notices.length" (pageChange)="changeNoticesPage($event)" />
+        }
       } @else { <div class="empty-state"><h2>暂无通知</h2><p>有人点赞、评论、回复或处理举报时会出现在这里。</p></div> }
     </div>
   `,
@@ -74,6 +76,11 @@ export class NotificationPage implements OnInit {
       this.auth.refreshCounts().subscribe();
       this.load();
     });
+  }
+
+  changeNoticesPage(page: number) {
+    const maxPage = Math.max(1, Math.ceil(this.notices.length / this.noticesPageSize));
+    this.noticesPage = Math.min(Math.max(1, page), maxPage);
   }
 
   open(event: Event, notice: NotificationItem) {

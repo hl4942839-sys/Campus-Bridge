@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: 'register', loadComponent: () => import('./pages/auth-pages').then((m) => m.RegisterPage), title: '注册 - Campus Bridge' },
   { path: 'forum', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumListPage), title: '论坛 - Campus Bridge' },
   { path: 'forum/new', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumCreatePage), title: '发布帖子 - Campus Bridge' },
+  { path: 'forum/posts/:id/edit', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumCreatePage), title: '编辑帖子 - Campus Bridge' },
   { path: 'forum/posts/:id', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumDetailPage), title: '帖子详情 - Campus Bridge' },
   { path: 'courses', canActivate: [authGuard], loadComponent: () => import('./pages/course-pages').then((m) => m.CourseListPage), title: '课程评价 - Campus Bridge' },
   { path: 'courses/:id', canActivate: [authGuard], loadComponent: () => import('./pages/course-pages').then((m) => m.CourseDetailPage), title: '课程详情 - Campus Bridge' },

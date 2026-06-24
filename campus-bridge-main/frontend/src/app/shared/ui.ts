@@ -72,6 +72,29 @@ export class LoadingComponent {
 }
 
 @Component({
+  selector: 'cb-page-error',
+  standalone: true,
+  template: `
+    <div class="empty-state page-error-state" role="alert">
+      <h3>{{ title }}</h3>
+      <p>{{ message }}</p>
+      @if (retryable) {
+        <button class="btn btn-outline-primary" type="button" (click)="retry.emit()">
+          <i class="bi bi-arrow-clockwise"></i> {{ retryText }}
+        </button>
+      }
+    </div>
+  `,
+})
+export class PageErrorComponent {
+  @Input() title = '加载失败';
+  @Input() message = '请求没有成功，请稍后再试。';
+  @Input() retryText = '重新加载';
+  @Input() retryable = true;
+  @Output() retry = new EventEmitter<void>();
+}
+
+@Component({
   selector: 'cb-emoji-picker',
   standalone: true,
   template: `

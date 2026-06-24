@@ -26,6 +26,10 @@ export class ForumService {
     return this.api.post<Post>('/forum/posts', form);
   }
 
+  update(postId: number, payload: { categoryId: number; title: string; content: string } | FormData) {
+    return this.api.patch<Post>(`/forum/posts/${postId}`, payload);
+  }
+
   comment(postId: number, payload: { content: string; parentId?: number | null; replyToId?: number | null }) {
     return this.api.post<Comment>(`/forum/posts/${postId}/comments`, payload);
   }

@@ -125,6 +125,51 @@ def detail(post_id: int):
     return api_response(serialize_post(post, include_comments=True))
 
 
+@bp.patch("/posts/<int:post_id>")
+@api_login_required
+def update_post(post_id: int):
+    post = Post.query.filter_by(id=post_id, is_deleted=False).first()
+    if not post:
+        return api_error("帖子不存在。", 404, "NOT_FOUND")
+    if post.author_id != current_user.id and not current_user.is_admin:
+        return api_error("你不能编辑这条帖子。", 403, "FORBIDDEN")
+
+    payload = json_payload()
+    title = str(payload.get("title", post.title)).strip()
+    content = str(payload.get("content", post.content)).strip()
+    category_id = int_or_none(payload.get("categoryId") or payload.get("category_id")) or post.category_id
+    errors: dict[str, str] = {}
+    if not PostCategory.query.get(category_id):
+        errors["categoryId"] = "请选择帖子分类。"
+    if not (2 <= len(title) <= 50):
+        errors["title"] = "标题长度为 2-50 字。"
+    if not (1 <= len(content) <= 2000):
+        errors["content"] = "正文需为 1-2000 字。"
+    if errors:
+        return api_error("帖子信息不完整。", 400, "VALIDATION_ERROR", errors)
+
+    uploaded_files = request.files.getlist("images")
+    has_new_images = any(file and file.filename for file in uploaded_files)
+    if has_new_images:
+        try:
+            images = save_multiple(uploaded_files, "posts", current_app.config["POST_IMAGE_LIMIT"], current_app.config["POST_IMAGE_MAX_SIZE"])
+        except UploadError as exc:
+            return api_error(str(exc), 400, "UPLOAD_ERROR")
+    else:
+        images = []
+
+    post.category_id = category_id
+    post.title = title
+    post.content = content
+    if has_new_images:
+        for image in post.images.all():
+            db.session.delete(image)
+        for path in images:
+            db.session.add(PostImage(post=post, image_path=path))
+    db.session.commit()
+    return api_response(serialize_post(post, include_comments=True), "帖子已保存。")
+
+
 @bp.delete("/posts/<int:post_id>")
 @api_login_required
 def delete_post(post_id: int):

@@ -51,7 +51,7 @@ def _friend_state(viewer_id: int, target_id: int) -> str:
 def _can_view_activity(activity: PersonalActivity, viewer: User) -> bool:
     if activity.is_deleted:
         return False
-    if activity.author_id == viewer.id:
+    if activity.author_id == viewer.id or viewer.is_admin:
         return True
     if activity.visibility == "public":
         return True
@@ -213,6 +213,27 @@ def create_activity():
     add_experience(current_user, 5, "activity_created", "发布个人动态")
     db.session.commit()
     return api_response(serialize_activity(activity, include_comments=True), "动态已发布。", 201)
+
+
+@bp.patch("/activities/<int:activity_id>")
+@api_login_required
+def update_activity(activity_id: int):
+    activity = PersonalActivity.query.filter_by(id=activity_id, is_deleted=False).first()
+    if not activity:
+        return api_error("动态不存在。", 404, "NOT_FOUND")
+    if activity.author_id != current_user.id:
+        return api_error("你不能编辑这条动态。", 403, "FORBIDDEN")
+
+    payload = json_payload()
+    content = str(payload.get("content", activity.content)).strip()
+    visibility = str(payload.get("visibility", activity.visibility)).strip()
+    if not (1 <= len(content) <= 1000) or visibility not in {"public", "friends", "private"}:
+        return api_error("动态内容不符合要求。", 400, "VALIDATION_ERROR")
+
+    activity.content = content
+    activity.visibility = visibility
+    db.session.commit()
+    return api_response(serialize_activity(activity, include_comments=True), "动态已保存。")
 
 
 @bp.post("/activities/<int:activity_id>/like")

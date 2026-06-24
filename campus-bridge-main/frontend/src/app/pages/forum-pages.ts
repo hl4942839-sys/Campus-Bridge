@@ -2,21 +2,21 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { combineLatest, debounceTime, distinctUntilChanged, finalize, map, startWith, switchMap, tap } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, tap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
-import { Category, Comment, Post } from '../models';
+import { Category, Comment, Post, PostImage } from '../models';
 import { ForumService } from '../services/forum.service';
 import { RichTextPipe } from '../shared/rich-text.pipe';
 import { DateTimePipe, TimeAgoPipe, TruncateTextPipe } from '../shared/pipes';
-import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PaginationComponent } from '../shared/ui';
+import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PageErrorComponent, PaginationComponent } from '../shared/ui';
 
 declare const gsap: any;
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, TimeAgoPipe, TruncateTextPipe, LoadingComponent, PaginationComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, TimeAgoPipe, TruncateTextPipe, LoadingComponent, PageErrorComponent, PaginationComponent],
   template: `
     <div class="page-shell">
       <header class="tool-header image-header forum-image-header">
@@ -94,6 +94,7 @@ declare const gsap: any;
       <section class="feed-main">
         <div class="list-toolbar"><h2>最新帖子</h2><span>{{ posts.length }} 条结果</span></div>
         @if (loading) { <cb-loading text="正在加载论坛帖子" label="论坛帖子加载中" [compact]="true" /> }
+        @else if (errorMessage) { <cb-page-error [message]="errorMessage" (retry)="refresh()" /> }
         @else if (posts.length) {
           <div class="post-list">
             @for (post of pagedPosts; track post.id) {
@@ -134,6 +135,7 @@ export class ForumListPage implements OnInit {
   activeCategoryId: number | null = null;
   q = '';
   loading = true;
+  errorMessage = '';
   postsPage = 1;
   readonly postsPageSize = 10;
 
@@ -142,32 +144,41 @@ export class ForumListPage implements OnInit {
   }
 
   ngOnInit() {
-    combineLatest([
-      this.route.queryParamMap,
-      this.searchControl.valueChanges.pipe(startWith(this.searchControl.value), debounceTime(350), distinctUntilChanged(), map((value) => value.trim())),
-    ])
-      .pipe(
-        tap(() => (this.loading = true)),
-        switchMap(([params, search]) => {
-          const q = search || params.get('q') || '';
-          const category = params.get('category') ? Number(params.get('category')) : null;
-          this.q = q;
-          this.activeCategoryId = category;
-          return this.forum.list({ q, category }).pipe(finalize(() => (this.loading = false)));
-        }),
-      )
-      .subscribe((data) => {
-        this.posts = data.posts;
-        this.postsPage = 1;
-        this.categories = data.categories;
-        this.hotPosts = data.hotPosts;
-        window.requestAnimationFrame(() => this.animateHotRanking());
-        if (this.searchControl.value !== data.q) this.searchControl.setValue(data.q, { emitEvent: false });
-      });
+    this.route.queryParamMap.pipe(tap(() => this.loadPosts())).subscribe();
+  }
+
+  refresh() {
+    this.loadPosts();
   }
 
   applySearch() {
     this.router.navigate(['/forum'], { queryParams: { q: this.searchControl.value || null, category: this.activeCategoryId || null } });
+  }
+
+  private loadPosts() {
+    const params = this.route.snapshot.queryParamMap;
+    const q = (params.get('q') || '').trim();
+    const category = params.get('category') ? Number(params.get('category')) : null;
+    this.q = q;
+    this.activeCategoryId = category;
+    this.loading = true;
+    this.errorMessage = '';
+    this.forum.list({ q, category }).pipe(
+      catchError(() => {
+        this.posts = [];
+        this.hotPosts = [];
+        this.errorMessage = '论坛帖子加载失败，请检查网络或稍后重试。';
+        return EMPTY;
+      }),
+      finalize(() => (this.loading = false)),
+    ).subscribe((data) => {
+      this.posts = data.posts;
+      this.postsPage = 1;
+      this.categories = data.categories;
+      this.hotPosts = data.hotPosts;
+      window.requestAnimationFrame(() => this.animateHotRanking());
+      if (this.searchControl.value !== data.q) this.searchControl.setValue(data.q, { emitEvent: false });
+    });
   }
 
   tiltHotCard(event: Event) {
@@ -221,22 +232,35 @@ export class ForumListPage implements OnInit {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, LoadingComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LoadingComponent, PageErrorComponent],
   template: `
     <div class="page-shell narrow">
       <header class="tool-header">
-        <div><h1>发布帖子</h1><p>选择分类，写清楚标题和正文，可上传 1-3 张图片。</p></div>
-        <a class="btn btn-outline-secondary" routerLink="/forum"><i class="bi bi-arrow-left"></i> 返回论坛</a>
+        <div><h1>{{ editing ? '编辑帖子' : '发布帖子' }}</h1><p>{{ editing ? '修改分类、标题、正文和图片；未选择新图片时会保留原图。' : '选择分类，写清楚标题和正文，可上传 1-3 张图片。' }}</p></div>
+        <a class="btn btn-outline-secondary" [routerLink]="editing && postId ? ['/forum/posts', postId] : ['/forum']"><i class="bi bi-arrow-left"></i> {{ editing ? '返回帖子' : '返回论坛' }}</a>
       </header>
       @if (loading) {
-        <cb-loading text="正在加载发帖信息" label="发帖信息加载中" />
+        <cb-loading [text]="editing ? '正在加载帖子信息' : '正在加载发帖信息'" [label]="editing ? '帖子编辑信息加载中' : '发帖信息加载中'" />
+      } @else if (errorMessage) {
+        <cb-page-error [message]="errorMessage" (retry)="load()" />
       } @else {
         <form class="form-surface" [formGroup]="form" (ngSubmit)="submit()" enctype="multipart/form-data" novalidate>
           <div class="mb-3"><label class="form-label" for="categoryId">分类</label><select id="categoryId" class="form-select" formControlName="categoryId">@for (category of categories; track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select>@if (submitted && form.controls.categoryId.invalid) { <div class="form-error">请选择帖子分类。</div> }</div>
           <div class="mb-3"><label class="form-label" for="title">标题</label><div class="input-shell"><i class="bi bi-type"></i><input id="title" class="form-control" formControlName="title"></div>@if (submitted && form.controls.title.invalid) { <div class="form-error">标题长度为 2-50 字。</div> }</div>
           <div class="mb-3"><label class="form-label" for="content">正文</label><textarea id="content" class="form-control" rows="8" formControlName="content"></textarea>@if (submitted && form.controls.content.invalid) { <div class="form-error">正文需为 1-2000 字。</div> }</div>
-          <div class="mb-4"><label class="form-label" for="images">图片</label><input id="images" class="form-control" type="file" multiple accept="image/*" (change)="onFiles($event)"><div class="form-help">最多 3 张，支持 jpg、png、gif、webp，单张最大 5MB。</div><div id="postImagePreview" class="upload-preview">@for (preview of previews; track preview) { <img [src]="preview" alt="图片预览"> }</div></div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="saving">{{ saving ? '发布中...' : '发布帖子' }}</button><a class="btn btn-outline-secondary" routerLink="/forum">取消</a></div>
+          <div class="mb-4">
+            <label class="form-label" for="images">{{ editing ? '更换图片' : '图片' }}</label>
+            @if (editing && existingImages.length && !files.length) {
+              <div class="form-help">当前图片如下。选择新图片并保存后，会替换这些原图。</div>
+              <div class="upload-preview existing-preview">@for (image of existingImages; track image.id) { <img [src]="image.url" alt="当前帖子图片"> }</div>
+            }
+            <input id="images" class="form-control" type="file" multiple accept="image/*" (change)="onFiles($event)">
+            <div class="form-help">{{ editing ? '可选：重新选择 1-3 张图片来替换原图；不选择则保留原图。' : '最多 3 张，支持 jpg、png、gif、webp，单张最大 5MB。' }}</div>
+            @if (previews.length) {
+              <div id="postImagePreview" class="upload-preview">@for (preview of previews; track preview) { <img [src]="preview" alt="图片预览"> }</div>
+            }
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="saving">{{ saving ? (editing ? '保存中...' : '发布中...') : (editing ? '保存修改' : '发布帖子') }}</button><a class="btn btn-outline-secondary" [routerLink]="editing && postId ? ['/forum/posts', postId] : ['/forum']">取消</a></div>
         </form>
       }
     </div>
@@ -246,13 +270,18 @@ export class ForumCreatePage implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly forum = inject(ForumService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   categories: Category[] = [];
   files: File[] = [];
   previews: string[] = [];
+  existingImages: PostImage[] = [];
   loading = true;
   saving = false;
   submitted = false;
+  errorMessage = '';
+  editing = false;
+  postId: number | null = null;
   readonly form = this.fb.nonNullable.group({
     categoryId: [0, Validators.min(1)],
     title: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
@@ -260,11 +289,32 @@ export class ForumCreatePage implements OnInit, OnDestroy {
   });
 
   ngOnInit() {
+    this.postId = Number(this.route.snapshot.paramMap.get('id')) || null;
+    this.editing = !!this.postId;
+    this.load();
+  }
+
+  load() {
     this.loading = true;
-    this.forum.list({}).pipe(finalize(() => (this.loading = false))).subscribe((data) => {
-      this.categories = data.categories;
-      if (data.categories[0]) this.form.controls.categoryId.setValue(data.categories[0].id);
-    });
+    this.errorMessage = '';
+    const postRequest = this.editing && this.postId ? this.forum.detail(this.postId) : of<Post | null>(null);
+    forkJoin({ list: this.forum.list({}), post: postRequest })
+      .pipe(
+        catchError(() => {
+          this.errorMessage = this.editing ? '帖子编辑信息加载失败，请稍后重试。' : '发帖信息加载失败，请稍后重试。';
+          return EMPTY;
+        }),
+        finalize(() => (this.loading = false)),
+      )
+      .subscribe((data) => {
+        this.categories = data.list.categories;
+        if (this.editing && data.post) {
+          this.form.patchValue({ categoryId: data.post.category.id, title: data.post.title, content: data.post.content });
+          this.existingImages = data.post.images || [];
+        } else if (data.list.categories[0]) {
+          this.form.controls.categoryId.setValue(data.list.categories[0].id);
+        }
+      });
   }
 
   ngOnDestroy() {
@@ -284,14 +334,30 @@ export class ForumCreatePage implements OnInit, OnDestroy {
   submit() {
     this.submitted = true;
     if (this.form.invalid || this.saving) return;
-    const formData = new FormData();
     const value = this.form.getRawValue();
-    formData.set('categoryId', String(value.categoryId));
+    this.saving = true;
+    if (this.editing && this.postId) {
+      const payload = this.files.length ? this.buildPostFormData(value) : { categoryId: Number(value.categoryId), title: value.title, content: value.content };
+      this.forum
+        .update(this.postId, payload)
+        .pipe(finalize(() => (this.saving = false)))
+        .subscribe((response) => {
+          this.toast.success(response.message);
+          this.router.navigate(['/forum/posts', response.data.id]);
+        });
+      return;
+    }
+    const formData = this.buildPostFormData(value);
+    this.forum.create(formData).pipe(finalize(() => (this.saving = false))).subscribe((response) => this.router.navigate(['/forum/posts', response.data.id]));
+  }
+
+  private buildPostFormData(value: { categoryId: number; title: string; content: string }) {
+    const formData = new FormData();
+    formData.set('categoryId', String(Number(value.categoryId)));
     formData.set('title', value.title);
     formData.set('content', value.content);
     this.files.forEach((file) => formData.append('images', file));
-    this.saving = true;
-    this.forum.create(formData).pipe(finalize(() => (this.saving = false))).subscribe((response) => this.router.navigate(['/forum/posts', response.data.id]));
+    return formData;
   }
 
   private refreshPreviews(files: File[]) {
@@ -307,7 +373,7 @@ export class ForumCreatePage implements OnInit, OnDestroy {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, DateTimePipe, TimeAgoPipe, AvatarComponent, LevelBadgeComponent, EmojiDrawerComponent, LoadingComponent, PaginationComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, DateTimePipe, TimeAgoPipe, AvatarComponent, LevelBadgeComponent, EmojiDrawerComponent, LoadingComponent, PageErrorComponent, PaginationComponent],
   template: `
     @if (post) {
       <div class="page-shell reading-shell">
@@ -320,7 +386,7 @@ export class ForumCreatePage implements OnInit, OnDestroy {
             @if (post.images.length) {
               <div class="post-images image-count-{{ post.images.length }}">@for (image of post.images; track image.id) { <a [href]="image.url" target="_blank" rel="noreferrer"><img [src]="image.url" alt="帖子图片" loading="lazy"></a> }</div>
             }
-            <div class="action-row"><button class="btn ghost-action" [class.is-liked]="post.likedByCurrentUser" type="button" (click)="likePost()"><i class="bi bi-hand-thumbs-up"></i> {{ post.likeCount }}</button>@if (post.author.id === auth.currentUser()?.id) { <button class="btn ghost-action danger" type="button" (click)="deletePost()"><i class="bi bi-trash3"></i> 删除</button> } @else { <button class="btn ghost-action danger" type="button" (click)="report('post', post.id)"><i class="bi bi-flag"></i> 举报</button> }</div>
+            <div class="action-row"><button class="btn ghost-action" [class.is-liked]="post.likedByCurrentUser" type="button" (click)="likePost()"><i class="bi bi-hand-thumbs-up"></i> {{ post.likeCount }}</button>@if (post.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <a class="btn ghost-action" [routerLink]="['/forum/posts', post.id, 'edit']"><i class="bi bi-pencil-square"></i> 编辑</a><button class="btn ghost-action danger" type="button" (click)="deletePost()"><i class="bi bi-trash3"></i> 删除</button> } @else { <button class="btn ghost-action danger" type="button" (click)="report('post', post.id)"><i class="bi bi-flag"></i> 举报</button> }</div>
           </article>
         </div>
         <section class="comment-section">
@@ -334,12 +400,12 @@ export class ForumCreatePage implements OnInit, OnDestroy {
                 <article class="comment-item" id="comment-{{ comment.id }}">
                   <div class="comment-head"><a [routerLink]="['/profiles', comment.author.id]"><cb-avatar [user]="comment.author" size="sm" /></a><div><a [routerLink]="['/profiles', comment.author.id]">{{ comment.author.nickname }}</a><span>{{ comment.createdAt | timeAgo }}</span></div></div>
                   <p [innerHTML]="comment.content | richText"></p>
-                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(comment)"><i class="bi bi-hand-thumbs-up"></i> {{ comment.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', comment.id)">举报</button> }</div>
+                  <div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(comment)"><i class="bi bi-hand-thumbs-up"></i> {{ comment.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', comment.id)">举报</button> }</div>
                   @if (replyTarget?.id === comment.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, comment)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 @{{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }
                   @if (comment.replies?.length) {
                     <div class="reply-list">
                       @for (reply of comment.replies; track reply.id) {
-                        <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id) { <button class="link-button danger" type="button" (click)="deleteComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', reply.id)">举报</button> }</div>@if (replyTarget?.id === reply.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, reply)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }</div>
+                        <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', reply.id)">举报</button> }</div>@if (replyTarget?.id === reply.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, reply)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }</div>
                       }
                     </div>
                   }
@@ -350,7 +416,7 @@ export class ForumCreatePage implements OnInit, OnDestroy {
           } @else { <div class="empty-state small">还没有评论，来抢第一条。</div> }
         </section>
       </div>
-    } @else { <div class="page-shell"><cb-loading text="正在读取帖子详情" label="帖子详情加载中" /></div> }
+    } @else if (errorMessage) { <div class="page-shell"><cb-page-error [message]="errorMessage" (retry)="load()" /></div> } @else { <div class="page-shell"><cb-loading text="正在读取帖子详情" label="帖子详情加载中" /></div> }
   `,
 })
 export class ForumDetailPage implements OnInit {
@@ -363,6 +429,7 @@ export class ForumDetailPage implements OnInit {
   readonly auth = inject(AuthService);
   readonly location = inject(Location);
   post: Post | null = null;
+  errorMessage = '';
   replyTarget: Comment | null = null;
   commentsPage = 1;
   readonly commentsPageSize = 10;
@@ -383,7 +450,14 @@ export class ForumDetailPage implements OnInit {
 
   load() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.forum.detail(id).subscribe((post) => {
+    this.errorMessage = '';
+    this.forum.detail(id).pipe(
+      catchError(() => {
+        this.post = null;
+        this.errorMessage = '帖子详情加载失败，请稍后重试。';
+        return EMPTY;
+      }),
+    ).subscribe((post) => {
       this.post = post;
       const maxPage = Math.max(1, Math.ceil((post.comments?.length || 0) / this.commentsPageSize));
       this.commentsPage = Math.min(this.commentsPage, maxPage);

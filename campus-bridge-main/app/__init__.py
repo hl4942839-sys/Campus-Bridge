@@ -67,6 +67,26 @@ def create_app(config_class=Config):
     def unauthorized():
         return jsonify({"data": None, "message": "请先登录后再访问。", "error": {"code": "UNAUTHORIZED"}}), 401
 
+    @app.errorhandler(404)
+    def not_found(error):
+        if request.path.startswith("/api/"):
+            return jsonify({"data": None, "message": "接口资源不存在。", "error": {"code": "NOT_FOUND"}}), 404
+        return error.get_response()
+
+    @app.errorhandler(500)
+    def internal_server_error(error):
+        if request.path.startswith("/api/"):
+            db.session.rollback()
+            app.logger.error("Unhandled API error", exc_info=getattr(error, "original_exception", error))
+            return jsonify(
+                {
+                    "data": None,
+                    "message": "服务器暂时无法处理请求，请稍后再试。",
+                    "error": {"code": "INTERNAL_SERVER_ERROR"},
+                }
+            ), 500
+        return error.get_response()
+
     @app.errorhandler(RequestEntityTooLarge)
     def request_entity_too_large(error):
         if request.path.startswith("/api/"):
