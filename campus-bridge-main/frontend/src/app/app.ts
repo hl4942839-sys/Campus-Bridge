@@ -1,8 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, inject } from '@angular/core';
 import { NavigationEnd, RouteConfigLoadEnd, RouteConfigLoadStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { Subscription, filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { DialogService } from './core/dialog.service';
+import { MotionService } from './core/motion.service';
 import { ToastService } from './core/toast.service';
 import { LoadingComponent } from './shared/ui';
 
@@ -12,23 +13,37 @@ import { LoadingComponent } from './shared/ui';
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly dialog = inject(DialogService);
   readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly motion = inject(MotionService);
   private readonly root = document.documentElement;
+  private readonly subscriptions = new Subscription();
   private authRoute = false;
   routeLoading = false;
 
   ngOnInit() {
     this.syncRouteTheme(window.location.pathname);
-    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe((event) => this.syncRouteTheme(event.urlAfterRedirects));
-    this.router.events.subscribe((event) => {
+    this.subscriptions.add(
+      this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe((event) => {
+        this.syncRouteTheme(event.urlAfterRedirects);
+        this.scheduleMotion();
+      }),
+    );
+    this.subscriptions.add(this.router.events.subscribe((event) => {
       if (event instanceof RouteConfigLoadStart) this.routeLoading = true;
       if (event instanceof RouteConfigLoadEnd || event instanceof NavigationEnd) this.routeLoading = false;
-    });
+    }));
     this.auth.bootstrap().subscribe();
+    this.scheduleMotion();
+  }
+
+  ngOnDestroy() {
+    this.subscriptions.unsubscribe();
+    this.motion.destroy();
   }
 
   toggleTheme() {
@@ -58,5 +73,11 @@ export class App implements OnInit {
     } else {
       this.root.removeAttribute('data-theme');
     }
+  }
+
+  private scheduleMotion() {
+    window.setTimeout(() => this.motion.run(this.host.nativeElement), 80);
+    window.setTimeout(() => this.motion.refresh(), 420);
+    window.setTimeout(() => this.motion.refresh(), 1100);
   }
 }

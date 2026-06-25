@@ -14,7 +14,7 @@ from ..services.notification_service import create_notification
 from ..services.permission_service import can_comment, can_review_course
 from .forum import REPORT_REASON_LABELS, report_reason_label
 from .serializers import serialize_course, serialize_course_reply, serialize_course_review
-from .utils import api_admin_required, api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload, paginate_query
+from .utils import api_admin_required, api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload, paginate_query, pagination_args
 
 
 bp = Blueprint("api_courses", __name__)
@@ -179,15 +179,29 @@ def index():
     if q:
         like = f"%{q}%"
         query = query.filter(or_(Course.name.ilike(like), Course.teacher.ilike(like), Course.department.ilike(like)))
-    courses = query.all()
-    stats = _course_stats([course.id for course in courses])
+    all_courses = query.all()
+    stats = _course_stats([course.id for course in all_courses])
     if sort == "score":
-        courses.sort(key=lambda course: stats.get(course.id, {}).get("averageScore", 0), reverse=True)
+        all_courses.sort(key=lambda course: stats.get(course.id, {}).get("averageScore", 0), reverse=True)
     elif sort == "reviews":
-        courses.sort(key=lambda course: stats.get(course.id, {}).get("reviewCount", 0), reverse=True)
+        all_courses.sort(key=lambda course: stats.get(course.id, {}).get("reviewCount", 0), reverse=True)
     else:
-        courses.sort(key=lambda course: course.created_at, reverse=True)
-    return api_response({"courses": [serialize_course(course, include_reviews=True, stats=stats.get(course.id)) for course in courses], "q": q, "sort": sort})
+        all_courses.sort(key=lambda course: course.created_at, reverse=True)
+    page, page_size = pagination_args(default_page_size=6, max_page_size=30)
+    total = len(all_courses)
+    page_count = max(1, (total + page_size - 1) // page_size)
+    page = min(page, page_count)
+    start = (page - 1) * page_size
+    courses = all_courses[start : start + page_size]
+    pagination = {"page": page, "pageSize": page_size, "total": total, "pageCount": page_count}
+    return api_response(
+        {
+            "courses": [serialize_course(course, include_reviews=True, stats=stats.get(course.id)) for course in courses],
+            "q": q,
+            "sort": sort,
+            "pagination": pagination,
+        }
+    )
 
 
 def _clean_course_payload(payload: dict):

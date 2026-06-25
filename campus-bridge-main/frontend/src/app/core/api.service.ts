@@ -2,11 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
 import { ApiResponse } from '../models';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = '/api';
+  readonly baseUrl = environment.apiBaseUrl;
 
   get<T>(path: string, params?: Record<string, string | number | boolean | null | undefined>) {
     return this.http
@@ -30,6 +31,14 @@ export class ApiService {
     return this.http
       .delete<ApiResponse<T>>(`${this.baseUrl}${path}`, { withCredentials: true })
       .pipe(map((response) => response));
+  }
+
+  download(path: string) {
+    return this.http.get(`${this.baseUrl}${path}`, {
+      responseType: 'blob',
+      observe: 'response',
+      withCredentials: true,
+    });
   }
 
   private toParams(params?: Record<string, string | number | boolean | null | undefined>) {

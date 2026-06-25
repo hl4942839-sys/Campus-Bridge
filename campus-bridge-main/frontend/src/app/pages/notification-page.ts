@@ -1,18 +1,18 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
 import { NotificationItem } from '../models';
 import { NotificationService } from '../services/notification.service';
 import { TimeAgoPipe } from '../shared/pipes';
-import { LoadingComponent, PaginationComponent } from '../shared/ui';
+import { LoadingComponent, PageErrorComponent, PaginationComponent } from '../shared/ui';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, TimeAgoPipe, LoadingComponent, PaginationComponent],
+  imports: [CommonModule, TimeAgoPipe, LoadingComponent, PageErrorComponent, PaginationComponent],
   template: `
     <div class="page-shell narrow">
       <header class="tool-header">
@@ -20,6 +20,7 @@ import { LoadingComponent, PaginationComponent } from '../shared/ui';
         <button class="btn btn-outline-primary" type="button" (click)="readAll()"><i class="bi bi-check2-all"></i> 全部已读</button>
       </header>
       @if (loading) { <cb-loading text="正在加载互动通知" label="互动通知加载中" /> }
+      @else if (errorMessage) { <cb-page-error [message]="errorMessage" (retry)="load()" /> }
       @else if (notices.length) {
         <div class="notice-list">
           @for (notice of pagedNotices; track notice.id) {
@@ -38,7 +39,7 @@ import { LoadingComponent, PaginationComponent } from '../shared/ui';
     </div>
   `,
 })
-export class NotificationPage implements OnInit {
+export class NotificationPage implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -46,6 +47,7 @@ export class NotificationPage implements OnInit {
   private readonly dialog = inject(DialogService);
   notices: NotificationItem[] = [];
   loading = true;
+  errorMessage = '';
   noticesPage = 1;
   readonly noticesPageSize = 10;
 
@@ -64,7 +66,15 @@ export class NotificationPage implements OnInit {
 
   load() {
     this.loading = true;
-    this.notifications.list().pipe(finalize(() => (this.loading = false))).subscribe((items) => {
+    this.errorMessage = '';
+    this.notifications.list().pipe(
+      catchError(() => {
+        this.notices = [];
+        this.errorMessage = '互动通知加载失败，请检查网络或稍后重试。';
+        return EMPTY;
+      }),
+      finalize(() => (this.loading = false)),
+    ).subscribe((items) => {
       this.notices = items;
       this.noticesPage = 1;
     });

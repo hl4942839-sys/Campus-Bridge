@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@an
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, Subscription } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
@@ -19,8 +19,32 @@ import { AvatarComponent, EmojiPickerComponent, LevelBadgeComponent, LoadingComp
     <div class="chat-shell">
       <aside class="friend-pane">
         <div class="pane-head"><h1>好友聊天</h1><a class="btn btn-sm btn-outline-primary" routerLink="/chat/requests"><i class="bi bi-person-check"></i> 好友申请</a></div>
+        <form class="friend-search" role="search" (submit)="$event.preventDefault()">
+          <label class="visually-hidden" for="friendSearch">搜索好友</label>
+          <div class="friend-search-box">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="friendSearch" class="form-control" type="text" [formControl]="friendSearch" placeholder="搜索好友昵称" autocomplete="off" enterkeyhint="search">
+            @if (friendSearch.value) {
+              <button class="friend-search-clear" type="button" aria-label="清空好友搜索" (click)="clearFriendSearch()"><i class="bi bi-x-lg"></i></button>
+            }
+          </div>
+        </form>
         @if (loadingFriends) { <cb-loading text="正在加载好友列表" label="好友列表加载中" [compact]="true" /> }
-        @else if (friends.length) { <div class="friend-list">@for (item of friends; track item.user.id) { <a class="friend-row" [class.active]="activeFriend?.id === item.user.id" [routerLink]="['/chat', item.user.id]"><cb-avatar [user]="item.user" size="md" /><span><strong>{{ item.user.nickname }}</strong><em>{{ item.latest?.content ? (item.latest!.content | truncateText:22) : item.latest ? '图片消息' : '还没有聊天记录' }}</em></span>@if (item.unread) { <b>{{ item.unread }}</b> }</a> }</div> } @else { <div class="empty-state small">还没有好友。去用户主页发送好友申请。</div> }
+        @else if (friends.length) {
+          @if (filteredFriends.length) {
+            <div class="friend-list">
+              @for (item of filteredFriends; track item.user.id) {
+                <a class="friend-row" [class.active]="activeFriend?.id === item.user.id" [routerLink]="['/chat', item.user.id]">
+                  <cb-avatar [user]="item.user" size="md" />
+                  <span><strong>{{ item.user.nickname }}</strong><em>{{ item.latest?.content ? (item.latest!.content | truncateText:22) : item.latest ? '图片消息' : '还没有聊天记录' }}</em></span>
+                  @if (item.unread) { <b>{{ item.unread }}</b> }
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="empty-state small"><h3>没有匹配的好友</h3><p>换个好友昵称试试。</p><button class="btn btn-sm btn-outline-primary" type="button" (click)="clearFriendSearch()">清空搜索</button></div>
+          }
+        } @else { <div class="empty-state small">还没有好友。去用户主页发送好友申请。</div> }
       </aside>
       <section class="conversation-pane">
         @if (loadingConversation) {
@@ -48,21 +72,32 @@ export class ChatPage implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   @ViewChild('messageList') messageList?: ElementRef<HTMLElement>;
   friends: FriendRow[] = [];
+  filteredFriends: FriendRow[] = [];
   activeFriend: User | null = null;
   messages: ChatMessage[] = [];
   loadingFriends = true;
   loadingConversation = false;
   imageFile: File | null = null;
   imagePreview: string | null = null;
+  private friendSearchTerm = '';
+  private friendSearchSub?: Subscription;
+  private routeSub?: Subscription;
+  readonly friendSearch = this.fb.nonNullable.control('');
   readonly form = this.fb.nonNullable.group({ content: ['', Validators.maxLength(1000)] });
 
   ngOnInit() {
     document.body.classList.add('chat-page');
-    this.route.paramMap.subscribe(() => this.load());
+    this.friendSearchSub = this.friendSearch.valueChanges.pipe(debounceTime(180), distinctUntilChanged()).subscribe((value) => {
+      this.friendSearchTerm = normalizeFriendSearch(value);
+      this.applyFriendFilter();
+    });
+    this.routeSub = this.route.paramMap.subscribe(() => this.load());
   }
 
   ngOnDestroy() {
     document.body.classList.remove('chat-page');
+    this.friendSearchSub?.unsubscribe();
+    this.routeSub?.unsubscribe();
     this.clearImagePreview();
   }
 
@@ -78,6 +113,7 @@ export class ChatPage implements OnInit, OnDestroy {
         this.loadingConversation = false;
       })).subscribe((data) => {
         this.friends = data.friends;
+        this.applyFriendFilter();
         this.activeFriend = data.friend;
         this.messages = data.messages;
         window.setTimeout(() => this.scrollBottom(), 40);
@@ -87,6 +123,7 @@ export class ChatPage implements OnInit, OnDestroy {
       this.loadingConversation = false;
       this.chat.friends().pipe(finalize(() => (this.loadingFriends = false))).subscribe((data) => {
         this.friends = data.friends;
+        this.applyFriendFilter();
         if (this.friends[0]) this.router.navigate(['/chat', this.friends[0].user.id]);
       });
     }
@@ -101,6 +138,12 @@ export class ChatPage implements OnInit, OnDestroy {
 
   appendEmoji(emoji: string) {
     this.form.controls.content.setValue(`${this.form.controls.content.value || ''}${emoji}`);
+  }
+
+  clearFriendSearch() {
+    this.friendSearch.setValue('', { emitEvent: false });
+    this.friendSearchTerm = '';
+    this.applyFriendFilter();
   }
 
   send() {
@@ -157,6 +200,22 @@ export class ChatPage implements OnInit, OnDestroy {
     if (this.imagePreview) URL.revokeObjectURL(this.imagePreview);
     this.imagePreview = null;
   }
+
+  private applyFriendFilter() {
+    if (!this.friendSearchTerm) {
+      this.filteredFriends = [...this.friends];
+      return;
+    }
+    this.filteredFriends = this.friends.filter((item) => {
+      const user = item.user;
+      const haystack = normalizeFriendSearch(user.nickname);
+      return haystack.includes(this.friendSearchTerm);
+    });
+  }
+}
+
+function normalizeFriendSearch(value: string | null | undefined) {
+  return String(value || '').trim().toLowerCase();
 }
 
 @Component({

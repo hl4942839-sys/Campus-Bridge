@@ -2,77 +2,51 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, EMPTY, finalize, forkJoin, of, tap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, EMPTY, finalize, forkJoin, of, Subject, Subscription, switchMap, tap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
-import { Category, Comment, Post, PostImage } from '../models';
+import { Category, Comment, PaginationMeta, Post, PostImage } from '../models';
 import { ForumService } from '../services/forum.service';
 import { RichTextPipe } from '../shared/rich-text.pipe';
 import { DateTimePipe, TimeAgoPipe, TruncateTextPipe } from '../shared/pipes';
 import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComponent, PageErrorComponent, PaginationComponent } from '../shared/ui';
+import { PostListItemComponent } from '../shared/list-cards';
 
 declare const gsap: any;
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, TimeAgoPipe, TruncateTextPipe, LoadingComponent, PageErrorComponent, PaginationComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, LoadingComponent, PageErrorComponent, PaginationComponent, PostListItemComponent],
   template: `
     <div class="page-shell">
       <header class="tool-header image-header forum-image-header">
-        <div><h1>校园论坛</h1><p>最新求助、二手闲置、课程学习和校园趣事都在这里。</p></div>
+        <div>
+          <span class="header-kicker"><i class="bi bi-mortarboard" aria-hidden="true"></i> 校园社区 · BBS</span>
+          <h1>校园论坛</h1>
+          <p>最新求助、二手闲置、课程学习和校园趣事都在这里。</p>
+        </div>
         <a class="btn btn-primary hero-action" routerLink="/forum/new"><i class="bi bi-pencil-square"></i> 发布帖子</a>
       </header>
 
       <section class="hot-panel forum-hot-panel" aria-label="24 小时热榜">
-        <div class="panel-title hot-panel-title"><h2>24 小时热榜</h2><span>按近 24 小时点赞排序</span></div>
+        <div class="panel-title hot-panel-title">
+          <h2><i class="bi bi-fire" aria-hidden="true"></i> 24 小时热榜</h2>
+          <span>近 24 小时互动优先，无互动时展示最新帖子</span>
+        </div>
         @if (hotPosts.length) {
-          <div class="hot-collage" role="list">
-            @for (item of hotPosts.slice(0, 3); track item.post.id; let i = $index) {
-              <a class="hot-card hot-card-rank-{{ i + 1 }}" role="listitem" [routerLink]="['/forum/posts', item.post.id]" [attr.aria-label]="'热榜第' + (i + 1) + '名：' + item.post.title" (mouseenter)="tiltHotCard($event)" (mouseleave)="resetHotCard($event)" (focus)="tiltHotCard($event)" (blur)="resetHotCard($event)">
-                <span class="hot-card-glow" aria-hidden="true"></span>
-                @if (i === 0) {
-                  <svg class="hot-crown" viewBox="0 0 64 46" aria-hidden="true" focusable="false">
-                    <defs>
-                      <linearGradient id="hotCrownGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#fff4c7" />
-                        <stop offset="42%" stop-color="#f2c65b" />
-                        <stop offset="100%" stop-color="#c9831e" />
-                      </linearGradient>
-                      <linearGradient id="hotCrownBase" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#c57f17" />
-                        <stop offset="100%" stop-color="#8d530d" />
-                      </linearGradient>
-                    </defs>
-                    <path class="hot-crown-shadow" d="M13 35.5h39l-3.4 5.3H16.4L13 35.5Z" />
-                    <path class="hot-crown-body" d="M11.8 33.2 8.5 13.8l13.6 10.1L31.8 7l10.4 16.9 13.3-10.1-3.2 19.4H11.8Z" />
-                    <path class="hot-crown-fold" d="M22.1 23.9 31.8 7l10.4 16.9-10.1 4.8-10-4.8Z" />
-                    <path class="hot-crown-base" d="M12.5 31.5h39.2v7.1H12.5z" />
-                    <circle class="hot-crown-jewel" cx="31.9" cy="30.2" r="2.7" />
-                  </svg>
-                }
-                <span class="hot-rank hot-rank-{{ i + 1 }}">
-                  @if (i === 0) { <i class="bi bi-fire" aria-hidden="true"></i> }
-                  {{ i === 0 ? '1st' : i === 1 ? '2nd' : '3rd' }}
-                </span>
-                <strong>{{ item.post.title }}</strong>
-                <span class="hot-meta"><i class="bi bi-heart" aria-hidden="true"></i>{{ item.likes }}</span>
-              </a>
+          <ol class="hot-rank-list" role="list">
+            @for (item of hotPosts.slice(0, 8); track item.post.id; let i = $index) {
+              <li class="hot-rank-row" [class.hot-rank-row-top]="i === 0">
+                <a class="hot-rank-link" [routerLink]="['/forum/posts', item.post.id]" [attr.aria-label]="'热榜第' + (i + 1) + '名：' + item.post.title">
+                  <span class="hot-rank-num" aria-hidden="true">{{ i + 1 }}</span>
+                  <span class="hot-rank-title">{{ item.post.title }}</span>
+                  <span class="hot-rank-likes" [attr.aria-label]="item.likes + ' 个赞'"><i class="bi bi-fire" aria-hidden="true"></i>{{ item.likes }}</span>
+                </a>
+              </li>
             }
-            @if (hotPosts.length > 3) {
-              <div class="hot-card hot-card-minor" role="listitem">
-                @for (item of hotPosts.slice(3, 5); track item.post.id; let i = $index) {
-                  <a class="hot-minor-row" [routerLink]="['/forum/posts', item.post.id]" [attr.aria-label]="'热榜第' + (i + 4) + '名：' + item.post.title" (mouseenter)="tiltHotCard($event)" (mouseleave)="resetHotCard($event)" (focus)="tiltHotCard($event)" (blur)="resetHotCard($event)">
-                    <span class="hot-dot hot-dot-{{ i + 4 }}" aria-hidden="true"></span>
-                    <b>{{ i + 4 }}</b>
-                    <span class="hot-minor-title">{{ item.post.title }}</span>
-                    <em><i class="bi bi-heart" aria-hidden="true"></i>{{ item.likes }}</em>
-                  </a>
-                }
-              </div>
-            }
-          </div>
-        } @else { <div class="empty-state small">还没有热帖，发一条帖子试试。</div> }
+          </ol>
+        } @else { <div class="empty-state small">还没有热帖，来发第一条。</div> }
       </section>
 
       <form class="toolbar-surface forum-search-rail" (submit)="$event.preventDefault(); applySearch()">
@@ -83,39 +57,25 @@ declare const gsap: any;
       </form>
 
       <section class="category-strip" aria-label="帖子分类筛选">
-        <a class="category-chip" [class.active]="!activeCategoryId" [routerLink]="['/forum']" [queryParams]="{ q: q || null }"><i class="bi bi-grid"></i><span>全部</span></a>
+        <a class="category-chip" [class.active]="!activeCategoryId" [routerLink]="['/forum']" [queryParams]="{ q: q || null, page: null }"><i class="bi bi-grid"></i><span>全部</span></a>
         @for (category of categories; track category.id) {
-          <a class="category-chip" [class.active]="activeCategoryId === category.id" [routerLink]="['/forum']" [queryParams]="{ category: category.id, q: q || null }">
+          <a class="category-chip" [class.active]="activeCategoryId === category.id" [routerLink]="['/forum']" [queryParams]="{ category: category.id, q: q || null, page: null }">
             <i class="bi {{ category.icon }}"></i><span>{{ category.name }}</span>
           </a>
         }
       </section>
 
       <section class="feed-main">
-        <div class="list-toolbar"><h2>最新帖子</h2><span>{{ posts.length }} 条结果</span></div>
+        <div class="list-toolbar"><h2>最新帖子</h2><span>{{ pagination.total }} 条结果</span></div>
         @if (loading) { <cb-loading text="正在加载论坛帖子" label="论坛帖子加载中" [compact]="true" /> }
         @else if (errorMessage) { <cb-page-error [message]="errorMessage" (retry)="refresh()" /> }
         @else if (posts.length) {
           <div class="post-list">
-            @for (post of pagedPosts; track post.id) {
-              <article class="post-row">
-                <div class="post-row-main">
-                  <a class="post-title" [routerLink]="['/forum/posts', post.id]">{{ post.title }}</a>
-                  <p>{{ post.content | truncateText:120 }}</p>
-                  <div class="meta-line">
-                    <span class="tag"><i class="bi {{ post.category.icon }}"></i> {{ post.category.name }}</span>
-                    <a [routerLink]="['/profiles', post.author.id]">{{ post.author.nickname }}</a>
-                    <span>{{ post.createdAt | timeAgo }}</span>
-                  </div>
-                </div>
-                <div class="post-row-stats">
-                  <span><i class="bi bi-hand-thumbs-up"></i> {{ post.likeCount }}</span>
-                  <span><i class="bi bi-chat"></i> {{ post.commentCount }}</span>
-                </div>
-              </article>
+            @for (post of posts; track post.id) {
+              <cb-post-list-item [post]="post" />
             }
           </div>
-          <cb-pagination [page]="postsPage" [pageSize]="postsPageSize" [total]="posts.length" (pageChange)="postsPage = $event" />
+          <cb-pagination [page]="pagination.page" [pageSize]="pagination.pageSize" [total]="pagination.total" (pageChange)="changePage($event)" />
         } @else {
           <div class="empty-state"><h3>没有找到相关帖子</h3><p>换个关键词，或者清空分类筛选后再试。</p><a class="btn btn-outline-primary" routerLink="/forum">查看全部帖子</a></div>
         }
@@ -123,11 +83,15 @@ declare const gsap: any;
     </div>
   `,
 })
-export class ForumListPage implements OnInit {
+export class ForumListPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly forum = inject(ForumService);
+  private readonly searchTerms = new Subject<string>();
+  private routeSub?: Subscription;
+  private searchInputSub?: Subscription;
+  private searchSub?: Subscription;
   readonly searchControl = this.fb.nonNullable.control('');
   posts: Post[] = [];
   categories: Category[] = [];
@@ -138,95 +102,84 @@ export class ForumListPage implements OnInit {
   errorMessage = '';
   postsPage = 1;
   readonly postsPageSize = 10;
-
-  get pagedPosts() {
-    return pageSlice(this.posts, this.postsPage, this.postsPageSize);
-  }
+  pagination: PaginationMeta = { page: 1, pageSize: this.postsPageSize, total: 0, pageCount: 1 };
 
   ngOnInit() {
-    this.route.queryParamMap.pipe(tap(() => this.loadPosts())).subscribe();
-  }
-
-  refresh() {
-    this.loadPosts();
-  }
-
-  applySearch() {
-    this.router.navigate(['/forum'], { queryParams: { q: this.searchControl.value || null, category: this.activeCategoryId || null } });
-  }
-
-  private loadPosts() {
-    const params = this.route.snapshot.queryParamMap;
-    const q = (params.get('q') || '').trim();
-    const category = params.get('category') ? Number(params.get('category')) : null;
-    this.q = q;
-    this.activeCategoryId = category;
-    this.loading = true;
-    this.errorMessage = '';
-    this.forum.list({ q, category }).pipe(
-      catchError(() => {
-        this.posts = [];
-        this.hotPosts = [];
-        this.errorMessage = '论坛帖子加载失败，请检查网络或稍后重试。';
-        return EMPTY;
+    this.searchInputSub = this.searchControl.valueChanges.subscribe((value) => this.searchTerms.next(value.trim()));
+    this.searchSub = this.searchTerms.pipe(debounceTime(300), distinctUntilChanged()).subscribe((q) => this.navigateList(q, 1));
+    this.routeSub = this.route.queryParamMap.pipe(
+      tap((params) => {
+        const q = (params.get('q') || '').trim();
+        const category = params.get('category') ? Number(params.get('category')) : null;
+        const page = Math.max(1, Number(params.get('page') || 1));
+        this.q = q;
+        this.activeCategoryId = category;
+        this.postsPage = page;
+        this.loading = true;
+        this.errorMessage = '';
+        if (this.searchControl.value !== q) this.searchControl.setValue(q, { emitEvent: false });
       }),
-      finalize(() => (this.loading = false)),
+      switchMap(() =>
+        this.forum.list({ q: this.q, category: this.activeCategoryId, page: this.postsPage, pageSize: this.postsPageSize }).pipe(
+          catchError(() => {
+            this.posts = [];
+            this.hotPosts = [];
+            this.pagination = { page: 1, pageSize: this.postsPageSize, total: 0, pageCount: 1 };
+            this.errorMessage = '论坛帖子加载失败，请检查网络或稍后重试。';
+            return EMPTY;
+          }),
+          finalize(() => (this.loading = false)),
+        ),
+      ),
     ).subscribe((data) => {
       this.posts = data.posts;
-      this.postsPage = 1;
       this.categories = data.categories;
       this.hotPosts = data.hotPosts;
+      this.pagination = data.pagination;
+      this.postsPage = data.pagination.page;
       window.requestAnimationFrame(() => this.animateHotRanking());
-      if (this.searchControl.value !== data.q) this.searchControl.setValue(data.q, { emitEvent: false });
     });
   }
 
-  tiltHotCard(event: Event) {
-    if (typeof gsap === 'undefined') return;
-    const target = event.currentTarget as HTMLElement;
-    gsap.killTweensOf(target);
-    gsap.to(target, { y: -6, rotationX: 1.2, rotationY: -1.6, scale: 1.012, duration: 0.28, ease: 'power2.out' });
+  ngOnDestroy() {
+    this.routeSub?.unsubscribe();
+    this.searchInputSub?.unsubscribe();
+    this.searchSub?.unsubscribe();
   }
 
-  resetHotCard(event: Event) {
-    if (typeof gsap === 'undefined') return;
-    const target = event.currentTarget as HTMLElement;
-    gsap.killTweensOf(target);
-    gsap.to(target, { y: 0, rotationX: 0, rotationY: 0, scale: 1, duration: 0.32, ease: 'power2.out', clearProps: 'transform' });
+  refresh() {
+    this.navigateList(this.q, this.postsPage);
+  }
+
+  applySearch() {
+    this.navigateList(this.searchControl.value.trim(), 1);
+  }
+
+  changePage(page: number) {
+    this.navigateList(this.q, page);
+  }
+
+  private navigateList(q: string, page: number) {
+    this.router.navigate(['/forum'], {
+      queryParams: {
+        q: q || null,
+        category: this.activeCategoryId || null,
+        page: page > 1 ? page : null,
+      },
+    });
   }
 
   private animateHotRanking() {
     if (typeof gsap === 'undefined') return;
-    const panel = document.querySelector<HTMLElement>('.forum-hot-panel');
-    if (!panel) return;
-
-    const cards = Array.from(panel.querySelectorAll<HTMLElement>('.hot-card, .hot-minor-row'));
-    const crown = panel.querySelector<HTMLElement>('.hot-crown');
-    const fire = panel.querySelector<HTMLElement>('.hot-rank-1 i');
-    const glow = panel.querySelector<HTMLElement>('.hot-card-rank-1 .hot-card-glow');
-    const animatedTargets = [panel, ...cards, crown, fire, glow].filter(Boolean);
-
-    gsap.killTweensOf(animatedTargets);
-    gsap.set(cards, { clearProps: 'transform' });
-    gsap.fromTo(panel, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.64, ease: 'power3.out', clearProps: 'transform,opacity' });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('.forum-hot-panel .hot-rank-row'));
+    if (!rows.length) return;
+    gsap.killTweensOf(rows);
     gsap.fromTo(
-      cards,
-      { y: 12, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.42, ease: 'power2.out', stagger: 0.07, delay: 0.04, clearProps: 'transform,opacity' },
+      rows,
+      { y: 10, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', stagger: 0.05, clearProps: 'transform,opacity' },
     );
-
-    if (crown) {
-      gsap.fromTo(crown, { opacity: 0, scale: 0.72, rotate: 5 }, { opacity: 1, scale: 1, rotate: 18, duration: 0.5, ease: 'back.out(1.7)' });
-      gsap.to(crown, { y: -2, rotate: 21, duration: 2.7, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    }
-
-    if (fire) {
-      gsap.to(fire, { y: -1, scale: 1.08, duration: 2.2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    }
-
-    if (glow) {
-      gsap.to(glow, { opacity: 0.82, scale: 1.04, duration: 2.5, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    }
   }
 }
 
@@ -235,7 +188,7 @@ export class ForumListPage implements OnInit {
   imports: [CommonModule, ReactiveFormsModule, RouterLink, LoadingComponent, PageErrorComponent],
   template: `
     <div class="page-shell narrow">
-      <header class="tool-header">
+      <header class="tool-header post-editor-header">
         <div><h1>{{ editing ? '编辑帖子' : '发布帖子' }}</h1><p>{{ editing ? '修改分类、标题、正文和图片；未选择新图片时会保留原图。' : '选择分类，写清楚标题和正文，可上传 1-3 张图片。' }}</p></div>
         <a class="btn btn-outline-secondary" [routerLink]="editing && postId ? ['/forum/posts', postId] : ['/forum']"><i class="bi bi-arrow-left"></i> {{ editing ? '返回帖子' : '返回论坛' }}</a>
       </header>
@@ -392,7 +345,7 @@ export class ForumCreatePage implements OnInit, OnDestroy {
         <section class="comment-section">
           <div class="list-toolbar"><h2>评论</h2><span>{{ post.commentCount }} 条</span></div>
           <form class="comment-form main-comment-form" [formGroup]="commentForm" (ngSubmit)="submitComment()" novalidate>
-            <div class="comment-capsule"><div class="mb-3"><label class="form-label" for="comment">评论</label><textarea id="comment" class="form-control" rows="1" data-autoresize="true" formControlName="content"></textarea></div><div class="comment-capsule-tools"><cb-emoji-drawer label="展开评论表情" (selected)="appendEmoji(commentForm.controls.content, $event)" /><button class="btn btn-primary comment-submit-button" type="submit"><i class="bi bi-send"></i> 发表评论</button></div></div>
+            <div class="comment-capsule"><div class="mb-3"><label class="form-label" for="comment">评论</label><textarea id="comment" class="form-control" rows="3" data-autoresize="true" formControlName="content"></textarea></div><div class="comment-capsule-tools"><cb-emoji-drawer label="展开评论表情" (selected)="appendEmoji(commentForm.controls.content, $event)" /><button class="btn btn-primary comment-submit-button" type="submit"><i class="bi bi-send"></i> 发表评论</button></div></div>
           </form>
           @if (post.comments?.length) {
             <div class="comment-list">
@@ -401,11 +354,11 @@ export class ForumCreatePage implements OnInit, OnDestroy {
                   <div class="comment-head"><a [routerLink]="['/profiles', comment.author.id]"><cb-avatar [user]="comment.author" size="sm" /></a><div><a [routerLink]="['/profiles', comment.author.id]">{{ comment.author.nickname }}</a><span>{{ comment.createdAt | timeAgo }}</span></div></div>
                   <p [innerHTML]="comment.content | richText"></p>
                   <div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(comment)"><i class="bi bi-hand-thumbs-up"></i> {{ comment.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', comment.id)">举报</button> }</div>
-                  @if (replyTarget?.id === comment.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, comment)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 @{{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }
+                  @if (replyTarget?.id === comment.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, comment)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 {{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }
                   @if (comment.replies?.length) {
                     <div class="reply-list">
                       @for (reply of comment.replies; track reply.id) {
-                        <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', reply.id)">举报</button> }</div>@if (replyTarget?.id === reply.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, reply)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }</div>
+                        <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 {{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="likeComment(reply)"><i class="bi" [class.bi-hand-thumbs-up-fill]="reply.likedByCurrentUser" [class.bi-hand-thumbs-up]="!reply.likedByCurrentUser"></i> {{ reply.likeCount }}</button><button class="link-button" type="button" (click)="replyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('post_comment', reply.id)">举报</button> }</div>@if (replyTarget?.id === reply.id) { <form class="inline-reply-form is-open" [formGroup]="replyForm" (ngSubmit)="submitReply(comment, reply)"><textarea class="form-control" rows="2" formControlName="content" placeholder="回复 {{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><cb-emoji-drawer label="打开回复表情" (selected)="appendEmoji(replyForm.controls.content, $event)" /><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="replyTarget = null">取消</button></div></form> }</div>
                       }
                     </div>
                   }

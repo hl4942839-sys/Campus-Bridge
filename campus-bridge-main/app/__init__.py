@@ -1,12 +1,14 @@
 from datetime import UTC, datetime
 
 from flask import Flask, jsonify, request
+from flask_cors import CORS
 from config import Config
 from sqlalchemy import inspect, text
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .extensions import db, login_manager
 from .models import User
+from .security import user_from_bearer_token
 from .services.emoji_service import render_rich_text
 
 
@@ -19,15 +21,17 @@ def create_app(config_class=Config):
     login_manager.login_view = "api_auth.login"
     login_manager.login_message = "请先登录后再访问该页面。"
     login_manager.login_message_category = "warning"
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": list(app.config["CORS_ORIGINS"])}},
+        supports_credentials=True,
+        allow_headers=["Content-Type", "X-Requested-With", "Authorization"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    )
 
     register_blueprints(app)
     register_filters(app)
     ensure_compat_schema(app)
-
-    @app.before_request
-    def handle_api_preflight():
-        if request.method == "OPTIONS" and request.path.startswith("/api/"):
-            return "", 204
 
     @app.after_request
     def set_security_headers(response):
@@ -35,18 +39,6 @@ def create_app(config_class=Config):
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        if request.path.startswith("/api/"):
-            origin = request.headers.get("Origin")
-            allowed_origins = app.config.get(
-                "CORS_ORIGINS",
-                {"http://localhost:4200", "http://127.0.0.1:4200"},
-            )
-            if origin in allowed_origins:
-                response.headers["Access-Control-Allow-Origin"] = origin
-                response.headers["Vary"] = "Origin"
-            response.headers["Access-Control-Allow-Credentials"] = "true"
-            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Requested-With"
-            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
         return response
 
     @app.route("/")
@@ -99,6 +91,14 @@ def create_app(config_class=Config):
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+
+@login_manager.request_loader
+def load_user_from_request(req):
+    authorization = req.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        return None
+    return user_from_bearer_token(authorization.removeprefix("Bearer ").strip())
 
 
 def register_blueprints(app: Flask) -> None:

@@ -18,8 +18,11 @@ venv/
 env/
 
 campus-bridge-main/.playwright-cli/
+campus-bridge-main/frontend/.playwright-cli/
 campus-bridge-main/frontend/node_modules/
 campus-bridge-main/frontend/dist/
 campus-bridge-main/frontend/.angular/
+campus-bridge-main/frontend/output/
 campus-bridge-main/output/
+campus-bridge-main/campus_bridge.sqlite3.bak-*
 campus-bridge-main/*bak*

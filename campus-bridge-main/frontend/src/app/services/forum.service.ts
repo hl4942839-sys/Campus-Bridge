@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Category, Comment, Post } from '../models';
+import { Category, Comment, PaginationMeta, Post } from '../models';
 import { ApiService } from '../core/api.service';
 
 interface PostListPayload {
@@ -7,6 +7,7 @@ interface PostListPayload {
   categories: Category[];
   activeCategoryId: number | null;
   q: string;
+  pagination: PaginationMeta;
   hotPosts: { post: Post; likes: number }[];
 }
 
@@ -14,7 +15,7 @@ interface PostListPayload {
 export class ForumService {
   private readonly api = inject(ApiService);
 
-  list(params: { q?: string; category?: number | null }) {
+  list(params: { q?: string; category?: number | null; page?: number; pageSize?: number } = {}) {
     return this.api.get<PostListPayload>('/forum/posts', params);
   }
 

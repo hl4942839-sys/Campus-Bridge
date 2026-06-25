@@ -5,6 +5,7 @@ from flask_login import current_user, login_user, logout_user
 
 from ..extensions import db
 from ..models import ChatMessage, Friendship, Notification, PostCategory, User
+from ..security import create_access_token
 from ..services.experience_service import grant_daily_login_exp
 from .serializers import serialize_user
 from .utils import api_error, api_login_required, api_response, json_payload
@@ -33,6 +34,7 @@ def _unread_chat_count(user_id: int) -> int:
 def _bootstrap_payload(user: User) -> dict:
     return {
         "user": serialize_user(user, include_private=True),
+        "accessToken": create_access_token(user),
         "navCounts": {
             "unreadNotifications": Notification.query.filter_by(user_id=user.id, is_read=False).count(),
             "unreadChats": _unread_chat_count(user.id),
@@ -50,6 +52,7 @@ def me():
         return api_response(
             {
                 "user": None,
+                "accessToken": None,
                 "navCounts": {"unreadNotifications": 0, "unreadChats": 0},
                 "categories": [],
             },

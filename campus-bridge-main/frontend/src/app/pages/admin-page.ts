@@ -11,6 +11,7 @@ import { CourseService } from '../services/course.service';
 import { ToastService } from '../core/toast.service';
 import { DateOnlyPipe, DateTimePipe } from '../shared/pipes';
 import { AdminChartComponent } from '../shared/admin-chart.component';
+import { AdminCourseDialogComponent, AdminCoursesTableComponent, AdminExportPanelComponent, AdminSideNavComponent } from '../shared/admin-panels';
 import { AvatarComponent, LevelBadgeComponent, LoadingComponent, PaginationComponent } from '../shared/ui';
 import { Course, PaginationMeta } from '../models';
 import { AuthService } from '../core/auth.service';
@@ -47,23 +48,14 @@ interface DashboardChartItem {
     LoadingComponent,
     PaginationComponent,
     AdminChartComponent,
+    AdminSideNavComponent,
+    AdminExportPanelComponent,
+    AdminCoursesTableComponent,
+    AdminCourseDialogComponent,
   ],
   template: `
     <div class="admin-shell admin-redesign">
-      <aside class="admin-nav admin-side">
-        <a class="brand-mark admin-brand" routerLink="/admin">
-          <span class="brand-icon"><i class="bi bi-shield-check"></i></span>
-          <span>管理后台</span>
-        </a>
-        <nav>
-          @for (item of navItems; track item.section) {
-            <a [routerLink]="item.link" [class.active]="section === item.section">
-              <i class="bi {{ item.icon }}"></i>
-              <span>{{ item.label }}</span>
-            </a>
-          }
-        </nav>
-      </aside>
+      <cb-admin-side-nav [navItems]="navItems" [section]="section" />
 
       <section class="admin-content admin-workspace">
         @if (loading) {
@@ -141,51 +133,14 @@ interface DashboardChartItem {
         }
 
         @if (!loading && section === 'exports') {
-          <section class="admin-export-layout" aria-label="后台数据导出中心">
-            <section class="admin-export-detail">
-              <div class="admin-export-hero">
-                <span class="admin-export-visual" [style.background-image]="'url(' + exportVisual(selectedDataset).image + ')'"></span>
-                <div>
-                  <span class="admin-kicker">Data Export</span>
-                  <h2>{{ selectedExport()?.name || '选择数据集' }}</h2>
-                  <p>{{ selectedExport()?.description || '请选择左侧需要导出的后台数据。' }}</p>
-                </div>
-              </div>
-              <div class="admin-export-count">
-                <span>当前可导出记录</span>
-                <strong>{{ selectedExport()?.records || 0 }}</strong>
-                <em>{{ selectedExport()?.name || '数据集' }}</em>
-              </div>
-              <div class="admin-export-actions">
-                <button class="admin-export-cta admin-export-cta-xlsx" type="button" (click)="downloadExport(selectedDataset, 'xlsx')" [disabled]="!!exporting">
-                  <i class="bi bi-file-earmark-spreadsheet"></i>
-                  <span>{{ exporting === selectedDataset + ':xlsx' ? '正在生成' : '导出EXCEL' }}</span>
-                </button>
-                <button class="admin-export-cta admin-export-cta-pdf" type="button" (click)="downloadExport(selectedDataset, 'pdf')" [disabled]="!!exporting">
-                  <i class="bi bi-file-earmark-pdf"></i>
-                  <span>{{ exporting === selectedDataset + ':pdf' ? '正在生成' : '导出PDF' }}</span>
-                </button>
-              </div>
-            </section>
-            <div class="admin-export-list">
-              <div class="admin-export-list-head">
-                <span>选择数据集</span>
-                <b>{{ exportDatasets().length }}</b>
-              </div>
-              @for (item of exportDatasets(); track item.key) {
-                <button class="admin-export-row" type="button" [class.active]="selectedDataset === item.key" (click)="selectDataset(item.key)">
-                  <span class="admin-export-thumb" [style.background-image]="'url(' + exportVisual(item.key).image + ')'">
-                    <i class="bi {{ exportVisual(item.key).icon }}"></i>
-                  </span>
-                  <span class="admin-export-row-copy">
-                    <strong>{{ item.name }}</strong>
-                    <small>{{ item.description }}</small>
-                  </span>
-                  <span class="admin-export-row-count">{{ item.records }} 条</span>
-                </button>
-              }
-            </div>
-          </section>
+          <cb-admin-export-panel
+            [selectedDataset]="selectedDataset"
+            [datasets]="exportDatasets()"
+            [selectedExport]="selectedExport()"
+            [exporting]="exporting"
+            (datasetChange)="selectDataset($event)"
+            (downloadRequest)="downloadExport($event.dataset, $event.format)"
+          />
         }
 
         @if (!loading && section === 'reports') {
@@ -203,36 +158,25 @@ interface DashboardChartItem {
 
         @if (!loading && section === 'courses') {
           <header class="tool-header admin-section-head"><div><h1>课程管理</h1><p>维护课程图片、名称、院系、老师和学期信息。</p></div><div class="admin-course-toolbar"><form class="admin-filter-bar" (submit)="$event.preventDefault(); applyAdminSearch('courses', 'q', courseQuery.value)"><input #courseQuery class="form-control" [value]="courseData?.q || ''" placeholder="课程名、老师或院系"><button class="btn btn-dark" type="submit"><i class="bi bi-search"></i> 搜索</button><select #courseStatus class="form-select" (change)="applyAdminFilter('courses', { courseStatus: courseStatus.value })"><option value="all" [selected]="filterValue('courseStatus','all') === 'all'">全部状态</option><option value="active" [selected]="filterValue('courseStatus') === 'active'">正常显示</option><option value="deleted" [selected]="filterValue('courseStatus') === 'deleted'">已删除隐藏</option></select></form><button class="btn btn-primary" type="button" (click)="newCourse()"><i class="bi bi-plus-lg"></i> 新增课程</button></div></header>
-          <section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>图片</th><th>课程</th><th>老师/院系</th><th>评分</th><th>状态</th><th>操作</th></tr></thead><tbody>@for (course of courseData?.courses || []; track course.id) { <tr><td><img class="admin-course-thumb" [src]="course.imageUrl" [alt]="course.name + '图片'"></td><td><a [routerLink]="['/courses', course.id]">{{ course.name }}</a><br><small>{{ course.semester || '学期未填写' }}</small></td><td>{{ course.teacher }}<br><small>{{ course.department || '未填写院系' }}</small></td><td>{{ course.averageScore || '暂无' }} · {{ course.reviewCount }} 条评价</td><td><span class="status-badge" [class.status-rejected]="course.isDeleted" [class.status-resolved]="!course.isDeleted">{{ course.isDeleted ? '已删除' : '正常' }}</span></td><td><div class="table-actions"><button class="btn btn-sm btn-outline-primary" type="button" (click)="editCourse(course)">编辑</button>@if (!course.isDeleted) { <button class="btn btn-sm btn-outline-danger" type="button" (click)="deleteCourse(course)">删除</button> }</div></td></tr> } @empty { <tr><td colspan="6" class="text-muted">没有找到课程。</td></tr> }</tbody></table></div><cb-pagination [page]="courseData?.pagination?.page || currentPage()" [pageSize]="courseData?.pagination?.pageSize || pageSize" [total]="courseData?.pagination?.total || 0" (pageChange)="changePage($event)" /></section>
+          <cb-admin-courses-table
+            [courses]="courseData?.courses || []"
+            [pagination]="courseData?.pagination || null"
+            [page]="currentPage()"
+            [pageSize]="pageSize"
+            (pageChange)="changePage($event)"
+            (edit)="editCourse($event)"
+            (remove)="deleteCourse($event)"
+          />
           @if (courseModalOpen) {
-            <div class="admin-course-modal" role="presentation" (click)="closeCourseModal()">
-              <form class="admin-course-dialog" role="dialog" aria-modal="true" [attr.aria-label]="editingCourse ? '编辑课程' : '新增课程'" [formGroup]="courseForm" (ngSubmit)="saveCourse()" enctype="multipart/form-data" novalidate (click)="$event.stopPropagation()">
-                <header class="admin-course-modal-head">
-                  <div><h2>{{ editingCourse ? '编辑课程' : '新增课程' }}</h2><p>{{ editingCourse ? '修改课程图片、老师、院系与展示状态。' : '添加新的课程评价条目。' }}</p></div>
-                  <button class="icon-button" type="button" aria-label="关闭" (click)="closeCourseModal()" [disabled]="courseSaving"><i class="bi bi-x-lg"></i></button>
-                </header>
-                <div class="admin-course-modal-body">
-                  <div class="admin-course-form-grid">
-                    <label><span>课程名称</span><input class="form-control" formControlName="name" maxlength="80" autocomplete="off">@if (courseForm.controls.name.touched && courseForm.controls.name.invalid) { <small class="text-danger">请输入 2-80 个字符。</small> }</label>
-                    <label><span>任课老师</span><input class="form-control" formControlName="teacher" maxlength="40" autocomplete="off">@if (courseForm.controls.teacher.touched && courseForm.controls.teacher.invalid) { <small class="text-danger">请输入 2-40 个字符。</small> }</label>
-                    <label><span>院系</span><input class="form-control" formControlName="department" maxlength="80" autocomplete="off"></label>
-                    <label><span>学期</span><input class="form-control" formControlName="semester" maxlength="40" autocomplete="off"></label>
-                    <label class="wide"><span>课程说明</span><textarea class="form-control" rows="3" formControlName="description" maxlength="1000"></textarea></label>
-                    <label><span>图片来源</span><input class="form-control" formControlName="imageSource" maxlength="500" autocomplete="off"></label>
-                    <label><span>课程图片</span><input class="form-control" type="file" accept="image/*" (change)="onCourseImage($event)"><small>可上传 jpg、png、gif、webp，最大 5MB。</small></label>
-                    <label><span>状态</span><select class="form-select" formControlName="isDeleted"><option [ngValue]="false">正常显示</option><option [ngValue]="true">已删除隐藏</option></select></label>
-                  </div>
-                  <div class="admin-course-preview-row">
-                    <img [src]="courseImagePreview || editingCourse?.imageUrl || '/static/assets/photos/courses/courses-library-wide.jpg'" alt="课程图片预览">
-                    <div><strong>{{ courseForm.value.name || '课程名称' }}</strong><span>{{ courseForm.value.teacher || '任课老师' }} · {{ courseForm.value.department || '院系' }}</span></div>
-                  </div>
-                </div>
-                <footer class="admin-course-modal-actions">
-                  <button class="btn btn-outline-secondary" type="button" (click)="closeCourseModal()" [disabled]="courseSaving">取消</button>
-                  <button class="btn btn-primary" type="submit" [disabled]="courseForm.invalid || courseSaving"><i class="bi bi-check2-circle"></i> {{ courseSaving ? '保存中' : editingCourse ? '保存课程' : '新增课程' }}</button>
-                </footer>
-              </form>
-            </div>
+            <cb-admin-course-dialog
+              [form]="courseForm"
+              [editingCourse]="editingCourse"
+              [imagePreview]="courseImagePreview"
+              [saving]="courseSaving"
+              (imageChange)="onCourseImage($event)"
+              (closed)="closeCourseModal()"
+              (save)="saveCourse()"
+            />
           }
         }
 

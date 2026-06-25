@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { ApiService } from '../core/api.service';
 import { PaginationMeta } from '../models';
 
@@ -11,7 +10,6 @@ interface PunishmentListPayload {
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly api = inject(ApiService);
-  private readonly http = inject(HttpClient);
 
   dashboard() {
     return this.api.get<any>('/admin/dashboard');
@@ -70,10 +68,6 @@ export class AdminService {
   }
 
   exportDataset(dataset: string, format: 'xlsx' | 'pdf') {
-    return this.http.get(`/api/admin/exports/${dataset}.${format}`, {
-      responseType: 'blob',
-      observe: 'response',
-      withCredentials: true,
-    });
+    return this.api.download(`/admin/exports/${dataset}.${format}`);
   }
 }

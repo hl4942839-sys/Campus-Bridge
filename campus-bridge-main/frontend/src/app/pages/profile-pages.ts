@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, EMPTY, finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subscription } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
@@ -30,8 +30,30 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
             <div class="profile-summary-row">
               <div class="exp-line"><div class="progress" aria-label="经验进度"><div class="progress-bar" [style.width.%]="level?.progress || user.level.progress"></div></div><span>{{ user.experience }} 经验</span></div>
               <section class="profile-stats profile-stats-inline" aria-label="个人统计">
-                <div><strong>{{ posts.length }}</strong><span>近期帖子</span></div>
-                <div><strong>{{ reviews.length }}</strong><span>课程评价</span></div>
+                <details class="profile-stat-detail" (toggle)="closeSiblingStats($event)">
+                  <summary><strong>{{ posts.length }}</strong><span>近期帖子</span></summary>
+                  <div class="profile-stat-popover">
+                    @if (posts.length) {
+                      @for (post of posts; track post.id) {
+                        <a [routerLink]="['/forum/posts', post.id]"><span>{{ post.title }}</span><em>{{ post.createdAt | timeAgo }}</em></a>
+                      }
+                    } @else {
+                      <p>还没有公开帖子。</p>
+                    }
+                  </div>
+                </details>
+                <details class="profile-stat-detail" (toggle)="closeSiblingStats($event)">
+                  <summary><strong>{{ reviews.length }}</strong><span>课程评价</span></summary>
+                  <div class="profile-stat-popover">
+                    @if (reviews.length) {
+                      @for (review of reviews; track review.id) {
+                        <a [routerLink]="['/courses', review.courseId]"><span>{{ review.courseName }}</span><em>{{ review.score | scoreText }}</em></a>
+                      }
+                    } @else {
+                      <p>还没有课程评价。</p>
+                    }
+                  </div>
+                </details>
                 <div><strong>{{ receivedLikes }}</strong><span>近期获赞</span></div>
                 <div><strong>{{ user.createdAt | dateOnly }}</strong><span>加入时间</span></div>
               </section>
@@ -46,10 +68,6 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
             </div>
           </div>
         </section>
-        <div class="profile-columns">
-          <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>最近发帖</h2><span>{{ posts.length }} 条</span></div>@if (posts.length) { <div class="compact-list scroll-list">@for (post of posts; track post.id) { <a class="compact-row" [routerLink]="['/forum/posts', post.id]"><span>{{ post.title }}</span><em>{{ post.createdAt | timeAgo }}</em></a> }</div> } @else { <div class="empty-state small">还没有公开帖子。</div> }</section>
-          <section class="content-surface profile-history-panel"><div class="list-toolbar"><h2>课程评价</h2><span>{{ reviews.length }} 条</span></div>@if (reviews.length) { <div class="compact-list scroll-list">@for (review of reviews; track review.id) { <a class="compact-row" [routerLink]="['/courses', review.courseId]"><span>{{ review.courseName }}</span><em>{{ review.score | scoreText }}</em></a> }</div> } @else { <div class="empty-state small">还没有课程评价。</div> }</section>
-        </div>
         <section class="activity-section">
           <div class="list-toolbar"><h2>个人动态</h2><span>{{ activities.length }} 条可见</span></div>
           @if (friendState === 'self') {
@@ -82,11 +100,11 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
                           <strong>{{ comment.author.nickname }}</strong><span>{{ comment.createdAt | timeAgo }}</span>
                           <p [innerHTML]="comment.content | richText"></p>
                           <div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = comment">回复</button>@if (comment.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivityComment(comment)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', comment.id)">举报</button> }</div>
-                          @if (activityReplyTarget?.id === comment.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityReplyInput.value, comment, comment); activityReplyInput.value = ''"><textarea #activityReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }
+                          @if (activityReplyTarget?.id === comment.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityReplyInput.value, comment, comment); activityReplyInput.value = ''"><textarea #activityReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 {{ comment.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }
                           @if (comment.replies?.length) {
                             <div class="reply-list">
                               @for (reply of comment.replies; track reply.id) {
-                                <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 @{{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivityComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', reply.id)">举报</button> }</div>@if (activityReplyTarget?.id === reply.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityNestedReplyInput.value, comment, reply); activityNestedReplyInput.value = ''"><textarea #activityNestedReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 @{{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }</div>
+                                <div class="reply-item"><strong>{{ reply.author.nickname }}</strong>@if (reply.replyTo) { <em class="reply-target">回复 {{ reply.replyTo.nickname }}</em> }<span>{{ reply.createdAt | timeAgo }}</span><p [innerHTML]="reply.content | richText"></p><div class="comment-actions"><button class="link-button" type="button" (click)="activityReplyTarget = reply">回复</button>@if (reply.author.id === auth.currentUser()?.id || auth.currentUser()?.isAdmin) { <button class="link-button danger" type="button" (click)="deleteActivityComment(reply)">删除</button> } @else { <button class="link-button danger" type="button" (click)="report('activity_comment', reply.id)">举报</button> }</div>@if (activityReplyTarget?.id === reply.id) { <form class="inline-reply-form is-open" (submit)="$event.preventDefault(); commentActivity(activity, activityNestedReplyInput.value, comment, reply); activityNestedReplyInput.value = ''"><textarea #activityNestedReplyInput class="form-control" rows="2" maxlength="500" placeholder="回复 {{ reply.author.nickname }}："></textarea><div class="inline-reply-actions"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button><button class="btn btn-sm btn-link" type="button" (click)="activityReplyTarget = null">取消</button></div></form> }</div>
                               }
                             </div>
                           }
@@ -131,16 +149,27 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
   errorMessage = '';
   editingActivityId: number | null = null;
   activitySaving = false;
+  private routeSub?: Subscription;
 
   get pagedActivities() {
     return pageSlice(this.activities, this.activitiesPage, this.activitiesPageSize);
   }
 
+  closeSiblingStats(event: Event) {
+    const current = event.currentTarget as HTMLDetailsElement;
+    if (!current.open) return;
+    const group = current.closest('.profile-stats');
+    group?.querySelectorAll<HTMLDetailsElement>('.profile-stat-detail[open]').forEach((item) => {
+      if (item !== current) item.open = false;
+    });
+  }
+
   ngOnInit() {
-    this.route.paramMap.subscribe(() => this.load());
+    this.routeSub = this.route.paramMap.subscribe(() => this.load());
   }
 
   ngOnDestroy() {
+    this.routeSub?.unsubscribe();
     this.clearActivityPreviews();
   }
 
@@ -291,7 +320,7 @@ function pageSlice<T>(items: T[], page: number, pageSize: number) {
   template: `
     @if (user) {
       <div class="page-shell narrow">
-        <header class="tool-header"><div><h1>个人设置</h1><p>资料、头像、主页封面、动态权限和账号安全都在这里处理。</p></div><a class="btn btn-outline-secondary" [routerLink]="['/profiles', user.id]"><i class="bi bi-arrow-left"></i> 返回主页</a></header>
+        <header class="tool-header profile-settings-header"><div><h1>个人设置</h1><p>资料、头像、主页封面、动态权限和账号安全都在这里处理。</p></div><a class="btn btn-outline-secondary" [routerLink]="['/profiles', user.id]"><i class="bi bi-arrow-left"></i> 返回主页</a></header>
         <div class="settings-stack">
           <form class="form-surface" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate><div class="settings-section-head"><h2>基本资料</h2><span>帖子、评价和聊天里都会显示</span></div><div class="mb-3"><label class="form-label" for="nickname">昵称</label><div class="input-shell"><i class="bi bi-person"></i><input id="nickname" class="form-control" formControlName="nickname"></div></div><div class="mb-3"><label class="form-label" for="bio">个性签名</label><textarea id="bio" class="form-control" rows="4" formControlName="bio"></textarea></div><div class="mb-3"><label class="form-label" for="defaultVisibility">默认动态权限</label><select id="defaultVisibility" class="form-select" formControlName="defaultActivityVisibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select><div class="form-help">发布动态时会默认使用这个可见范围，也可以单条修改。</div></div><button class="btn btn-primary" type="submit">保存资料</button></form>
           <div class="settings-grid">

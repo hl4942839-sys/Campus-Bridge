@@ -6,6 +6,7 @@ interface CourseListPayload {
   courses: Course[];
   q: string;
   sort: string;
+  pagination: PaginationMeta;
 }
 
 interface AdminCourseListPayload {
@@ -26,7 +27,7 @@ interface CourseDetailPayload {
 export class CourseService {
   private readonly api = inject(ApiService);
 
-  list(params: { q?: string; sort?: string }) {
+  list(params: { q?: string; sort?: string; page?: number; pageSize?: number } = {}) {
     return this.api.get<CourseListPayload>('/courses', params);
   }
 

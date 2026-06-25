@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, current_app, request
 from flask_login import current_user
-from sqlalchemy import desc, func, or_
+from sqlalchemy import func, or_
 
 from ..extensions import db
 from ..models import Post, PostCategory, PostComment, PostCommentLike, PostImage, PostLike, Report, User
@@ -13,7 +13,7 @@ from ..services.notification_service import create_notification
 from ..services.permission_service import can_comment, can_post
 from ..services.upload_service import UploadError, save_multiple
 from .serializers import serialize_category, serialize_post, serialize_post_comment
-from .utils import api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload
+from .utils import api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload, paginate_query
 
 
 bp = Blueprint("api_forum", __name__)
@@ -35,20 +35,30 @@ def report_reason_label(value: str) -> str:
 
 def _hot_posts():
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
+    recent_likes = (
+        db.session.query(PostLike.post_id.label("post_id"), func.count(PostLike.id).label("recent_likes"))
+        .filter(PostLike.created_at >= since)
+        .group_by(PostLike.post_id)
+        .subquery()
+    )
+    recent_comments = (
+        db.session.query(PostComment.post_id.label("post_id"), func.count(PostComment.id).label("recent_comments"))
+        .filter(PostComment.is_deleted.is_(False), PostComment.created_at >= since)
+        .group_by(PostComment.post_id)
+        .subquery()
+    )
+    recent_like_count = func.coalesce(recent_likes.c.recent_likes, 0)
+    recent_comment_count = func.coalesce(recent_comments.c.recent_comments, 0)
     rows = (
-        db.session.query(Post, func.count(PostLike.id).label("like_total"))
-        .join(PostLike, PostLike.post_id == Post.id)
-        .filter(Post.is_deleted.is_(False), PostLike.created_at >= since)
-        .group_by(Post.id)
-        .order_by(desc("like_total"), Post.created_at.desc())
-        .limit(5)
+        db.session.query(Post, recent_like_count.label("like_total"), recent_comment_count.label("comment_total"))
+        .outerjoin(recent_likes, recent_likes.c.post_id == Post.id)
+        .outerjoin(recent_comments, recent_comments.c.post_id == Post.id)
+        .filter(Post.is_deleted.is_(False))
+        .order_by(recent_like_count.desc(), recent_comment_count.desc(), Post.created_at.desc())
+        .limit(8)
         .all()
     )
-    if rows:
-        return [{"post": serialize_post(post), "likes": likes} for post, likes in rows]
-    posts = Post.query.filter_by(is_deleted=False).order_by(Post.created_at.desc()).limit(5).all()
-    return [{"post": serialize_post(post), "likes": post.like_count} for post in posts]
-
+    return [{"post": serialize_post(post), "likes": int(likes or 0)} for post, likes, _comments in rows]
 
 @bp.get("/categories")
 @api_login_required
@@ -70,12 +80,13 @@ def list_posts():
         query = query.filter(
             or_(Post.title.ilike(like), Post.content.ilike(like), PostCategory.name.ilike(like), User.nickname.ilike(like))
         )
-    posts = query.order_by(Post.created_at.desc()).all()
+    posts, pagination = paginate_query(query.order_by(Post.created_at.desc()))
     data = {
         "posts": [serialize_post(post) for post in posts],
         "categories": [serialize_category(item) for item in PostCategory.query.order_by(PostCategory.sort_order.asc()).all()],
         "activeCategoryId": category_id,
         "q": q,
+        "pagination": pagination,
         "hotPosts": _hot_posts(),
     }
     return api_response(data)

@@ -3,11 +3,20 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { ToastService } from './toast.service';
+import { environment } from '../../environments/environment';
 
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(ToastService);
   const router = inject(Router);
-  const apiReq = req.url.startsWith('/api') ? req.clone({ withCredentials: true }) : req;
+  const apiBase = environment.apiBaseUrl;
+  const isApiRequest = req.url.startsWith(apiBase) || req.url.startsWith('/api');
+  const token = isApiRequest ? localStorage.getItem('campusBridgeAccessToken') : null;
+  const apiReq = isApiRequest
+    ? req.clone({
+        withCredentials: true,
+        setHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+    : req;
 
   return next(apiReq).pipe(
     catchError((error: HttpErrorResponse) => {

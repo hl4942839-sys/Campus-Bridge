@@ -12,6 +12,13 @@ env/
 .ruff_cache/
 .playwright-cli/
 
+node_modules/
+dist/
+.angular/
+output/
+frontend/output/
+campus_bridge.sqlite3.bak-*
+
 *.log
 *.tmp
 *.bak

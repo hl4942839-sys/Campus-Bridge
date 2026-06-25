@@ -7,6 +7,7 @@ import { ToastService } from './toast.service';
 
 interface BootstrapPayload {
   user: User;
+  accessToken: string | null;
   navCounts: { unreadNotifications: number; unreadChats: number };
   categories: Category[];
 }
@@ -21,6 +22,11 @@ export class AuthService {
   readonly navCounts = signal({ unreadNotifications: 0, unreadChats: 0 });
   readonly categories = signal<Category[]>([]);
   readonly bootstrapped = signal(false);
+  private readonly tokenKey = 'campusBridgeAccessToken';
+
+  accessToken() {
+    return localStorage.getItem(this.tokenKey);
+  }
 
   bootstrap() {
     return this.api.get<BootstrapPayload>('/auth/me').pipe(
@@ -28,6 +34,7 @@ export class AuthService {
       map((payload) => !!payload.user),
       catchError(() => {
         this.currentUser.set(null);
+        this.clearToken();
         this.bootstrapped.set(true);
         return of(false);
       }),
@@ -52,6 +59,7 @@ export class AuthService {
       tap((response) => {
         this.currentUser.set(null);
         this.navCounts.set({ unreadNotifications: 0, unreadChats: 0 });
+        this.clearToken();
         this.toast.show(response.message, 'info');
         this.router.navigateByUrl('/login');
       }),
@@ -65,14 +73,20 @@ export class AuthService {
   private applyBootstrap(payload: BootstrapPayload) {
     if (!payload.user) {
       this.currentUser.set(null);
+      this.clearToken();
       this.navCounts.set(payload.navCounts);
       this.categories.set(payload.categories);
       this.bootstrapped.set(true);
       return;
     }
     this.currentUser.set(payload.user);
+    if (payload.accessToken) localStorage.setItem(this.tokenKey, payload.accessToken);
     this.navCounts.set(payload.navCounts);
     this.categories.set(payload.categories);
     this.bootstrapped.set(true);
+  }
+
+  private clearToken() {
+    localStorage.removeItem(this.tokenKey);
   }
 }
