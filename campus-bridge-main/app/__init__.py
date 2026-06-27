@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from hashlib import sha1
 
-from flask import Flask, jsonify, request
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, request, send_from_directory
 from flask_cors import CORS
 from config import Config
 from sqlalchemy import inspect, text
@@ -16,6 +18,7 @@ from .services.emoji_service import render_rich_text
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+    frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist" / "frontend" / "browser"
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -44,6 +47,8 @@ def create_app(config_class=Config):
 
     @app.route("/")
     def index():
+        if (frontend_dist / "index.html").exists():
+            return send_from_directory(frontend_dist, "index.html")
         return jsonify(
             {
                 "data": {
@@ -55,6 +60,19 @@ def create_app(config_class=Config):
                 "error": None,
             }
         )
+
+    @app.route("/<path:path>")
+    def serve_frontend(path):
+        if path.startswith("api/"):
+            abort(404)
+        if frontend_dist.exists():
+            requested = frontend_dist / path
+            if requested.is_file():
+                return send_from_directory(frontend_dist, path)
+            index_file = frontend_dist / "index.html"
+            if index_file.exists():
+                return send_from_directory(frontend_dist, "index.html")
+        abort(404)
 
     @login_manager.unauthorized_handler
     def unauthorized():

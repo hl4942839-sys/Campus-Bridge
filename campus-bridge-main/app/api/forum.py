@@ -111,7 +111,7 @@ def categories():
 @api_login_required
 def list_posts():
     q = request.args.get("q", "").strip()
-    category_id = request.args.get("category", type=int)
+    category_id = int_or_none(request.args.get("category") or request.args.get("categoryId") or request.args.get("category_id"))
     tag = request.args.get("tag", "").strip()
     sort = request.args.get("sort", "latest").strip()
     query = Post.query.filter_by(is_deleted=False).join(PostCategory).join(User, User.id == Post.author_id)

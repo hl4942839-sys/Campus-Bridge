@@ -125,6 +125,7 @@ def test_email_verified_register_reset_and_change_password(client):
         },
     )
     assert_api_response(response, 200)
+
     login(client, username, "resetpass123")
 
     response = client.post("/api/profiles/me/password-code")
@@ -141,3 +142,67 @@ def test_email_verified_register_reset_and_change_password(client):
         },
     )
     assert_api_response(response, 200)
+
+
+def test_forum_crud_category_filter_and_owner_permission(client):
+    token = login(client, "user01", "user123456")
+    categories_payload = assert_api_response(client.get("/api/forum/categories"), 200)
+    category_id = categories_payload["data"][0]["id"]
+
+    suffix = uuid4().hex[:8]
+    create_payload = {
+        "title": f"课程作业验收帖子 {suffix}",
+        "content": "这是一条用于验证课程作业 CRUD 与分类关联查询的帖子。",
+        "categoryId": str(category_id),
+        "tags": "验收,CRUD",
+        "status": "open",
+    }
+    payload = assert_api_response(client.post("/api/forum/posts", data=create_payload), 201)
+    post_id = payload["data"]["id"]
+    assert payload["data"]["category"]["id"] == category_id
+    assert payload["data"]["status"] == "open"
+
+    payload = assert_api_response(client.get(f"/api/forum/posts/{post_id}"), 200)
+    assert payload["data"]["title"] == create_payload["title"]
+
+    updated_title = f"课程作业验收帖子已编辑 {suffix}"
+    payload = assert_api_response(
+        client.patch(
+            f"/api/forum/posts/{post_id}",
+            json={
+                "title": updated_title,
+                "content": "编辑后仍然用于验证最小 CRUD 闭环。",
+                "categoryId": category_id,
+                "tags": "验收,CRUD,编辑",
+                "status": "solved",
+            },
+        ),
+        200,
+    )
+    assert payload["data"]["title"] == updated_title
+    assert payload["data"]["status"] == "solved"
+
+    filtered_payload = assert_api_response(client.get(f"/api/forum/posts?categoryId={category_id}&q={suffix}&page=1&pageSize=10"), 200)
+    assert any(row["id"] == post_id for row in filtered_payload["data"]["posts"])
+    assert filtered_payload["data"]["activeCategoryId"] == category_id
+
+    with client.application.test_client() as other_client:
+        other_token = login(other_client, "user02", "user123456")
+        forbidden_payload = assert_api_response(
+            other_client.patch(
+                f"/api/forum/posts/{post_id}",
+                json={
+                    "title": "别人不能编辑",
+                    "content": "非作者不应具备编辑权限。",
+                    "categoryId": category_id,
+                    "status": "open",
+                },
+                headers={"Authorization": f"Bearer {other_token}"},
+            ),
+            403,
+        )
+        assert forbidden_payload["error"]["code"] == "FORBIDDEN"
+
+    assert token
+    assert_api_response(client.delete(f"/api/forum/posts/{post_id}"), 200)
+    assert_api_response(client.get(f"/api/forum/posts/{post_id}"), 404)

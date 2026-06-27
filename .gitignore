@@ -26,3 +26,5 @@ campus-bridge-main/frontend/output/
 campus-bridge-main/output/
 campus-bridge-main/campus_bridge.sqlite3.bak-*
 campus-bridge-main/*bak*
+campus-bridge-main/.deploy-tools/
+CampusBridge_2026课程作业项目代码包_*/

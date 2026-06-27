@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: campus-bridge
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./campus-bridge-main/Dockerfile
+    dockerContext: ./campus-bridge-main
+    healthCheckPath: /
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: ADMIN_EMAIL
+        value: 3314926317@qq.com
+      - key: MAIL_SERVER
+        value: smtp.qq.com
+      - key: MAIL_PORT
+        value: "465"
+      - key: MAIL_USE_SSL
+        value: "1"
+      - key: MAIL_USE_TLS
+        value: "0"
+      - key: MAIL_USERNAME
+        value: 3314926317@qq.com
+      - key: MAIL_DEFAULT_SENDER
+        value: 3314926317@qq.com
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: EMAIL_CODE_EXPIRES_MINUTES
+        value: "10"
