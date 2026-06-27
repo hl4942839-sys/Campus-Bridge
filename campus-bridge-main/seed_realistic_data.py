@@ -581,8 +581,10 @@ ACTIVITY_TEXTS = [
 
 
 def make_user(username: str, nickname: str, password: str, role: str, bio: str, cover_key: str, theme: str, assets: AssetLibrary) -> User:
+    email = "3314926317@qq.com" if username == "admin" else f"{username}@campus-bridge.local"
     user = User(
         username=username,
+        email=email,
         nickname=nickname,
         role=role,
         bio=bio,

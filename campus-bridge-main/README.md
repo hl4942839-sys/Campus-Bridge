@@ -108,6 +108,13 @@ npm run build
 - `DATABASE_URL`：数据库连接地址，默认使用项目根目录的 SQLite 文件。
 - `CORS_ORIGINS`：允许访问 API 的前端来源，逗号分隔，默认 `http://localhost:4200,http://127.0.0.1:4200`。
 - `SESSION_COOKIE_SECURE`：生产 HTTPS 环境可设为 `1`。
+- `ADMIN_EMAIL`：管理员邮箱，默认 `3314926317@qq.com`。
+- `MAIL_SERVER` / `MAIL_PORT`：SMTP 服务地址与端口，默认 `smtp.qq.com:465`。
+- `MAIL_USERNAME` / `MAIL_PASSWORD`：发件邮箱账号与 SMTP 授权码。QQ 邮箱必须开启 POP3/SMTP，并填写授权码，不是登录密码。
+- `MAIL_DEFAULT_SENDER`：默认发件人，默认复用 `MAIL_USERNAME`。
+- `EMAIL_CODE_EXPIRES_MINUTES`：邮箱验证码有效期，默认 `10` 分钟。
+
+可复制 `.env.example` 为 `.env` 后填写真实 SMTP 授权码，`.env` 已被 `.gitignore` 忽略。
 
 前端 API 地址位于：
 
@@ -138,6 +145,7 @@ python -m pytest tests
 - JWT Bearer token 调用 API。
 - 普通用户访问后台返回 403。
 - 管理员后台与统计接口返回 200。
+- 邮箱验证码注册、找回密码、个人设置修改密码。
 
 前端构建验证：
 

@@ -16,7 +16,7 @@ import { AvatarComponent, EmojiPickerComponent, LevelBadgeComponent, LoadingComp
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, RichTextPipe, DateTimePipe, TruncateTextPipe, AvatarComponent, LevelBadgeComponent, EmojiPickerComponent, LoadingComponent],
   template: `
-    <div class="chat-shell">
+    <div class="chat-shell" [class.friend-pane-collapsed]="friendPaneCollapsed">
       <aside class="friend-pane">
         <div class="pane-head"><h1>好友聊天</h1><a class="btn btn-sm btn-outline-primary" routerLink="/chat/requests"><i class="bi bi-person-check"></i> 好友申请</a></div>
         <form class="friend-search" role="search" (submit)="$event.preventDefault()">
@@ -36,7 +36,7 @@ import { AvatarComponent, EmojiPickerComponent, LevelBadgeComponent, LoadingComp
               @for (item of filteredFriends; track item.user.id) {
                 <a class="friend-row" [class.active]="activeFriend?.id === item.user.id" [routerLink]="['/chat', item.user.id]">
                   <cb-avatar [user]="item.user" size="md" />
-                  <span><strong>{{ item.user.nickname }}</strong><em>{{ item.latest?.content ? (item.latest!.content | truncateText:22) : item.latest ? '图片消息' : '还没有聊天记录' }}</em></span>
+                  <span><strong>{{ item.user.nickname }}</strong><em>{{ latestText(item.latest) | truncateText:22 }}</em></span>
                   @if (item.unread) { <b>{{ item.unread }}</b> }
                 </a>
               }
@@ -46,16 +46,43 @@ import { AvatarComponent, EmojiPickerComponent, LevelBadgeComponent, LoadingComp
           }
         } @else { <div class="empty-state small">还没有好友。去用户主页发送好友申请。</div> }
       </aside>
+      <button
+        class="chat-split-toggle"
+        type="button"
+        [attr.aria-label]="friendPaneCollapsed ? '展开好友列表' : '收起好友列表'"
+        [attr.title]="friendPaneCollapsed ? '展开好友列表' : '收起好友列表'"
+        (click)="toggleFriendPane()"
+      >
+        <i class="bi" [class.bi-chevron-right]="friendPaneCollapsed" [class.bi-chevron-left]="!friendPaneCollapsed"></i>
+      </button>
       <section class="conversation-pane">
         @if (loadingConversation) {
           <cb-loading text="正在读取聊天记录" label="聊天记录加载中" />
         } @else if (activeFriend) {
           <header class="conversation-head"><div><cb-avatar [user]="activeFriend" size="md" /><span><strong>{{ activeFriend.nickname }}</strong><cb-level [user]="activeFriend" /></span></div><div class="conversation-actions dropdown"><button class="icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="更多聊天操作" title="更多"><i class="bi bi-three-dots"></i></button><div class="dropdown-menu dropdown-menu-end chat-menu"><button class="dropdown-item" type="button" (click)="report()"><i class="bi bi-flag"></i> 举报用户</button><button class="dropdown-item" type="button" (click)="clearHistory()"><i class="bi bi-trash3"></i> 清空我这边的记录</button><button class="dropdown-item danger" type="button" (click)="deleteFriend()"><i class="bi bi-person-dash"></i> 删除好友</button></div></div></header>
           <div class="message-list" #messageList data-message-list>
-            @if (messages.length) { @for (message of messages; track message.id) { <article class="message" [class.mine]="message.senderId === auth.currentUser()?.id" [class.theirs]="message.senderId !== auth.currentUser()?.id"><div class="message-bubble">@if (message.content) { <p [innerHTML]="message.content | richText"></p> } @if (message.imageUrl) { <img [src]="message.imageUrl" alt="聊天图片" loading="lazy"> }<time>{{ message.createdAt | dt }}</time></div></article> } } @else { <div class="empty-state small">还没有聊天记录，发一句打个招呼。</div> }
+            @if (messages.length) {
+              @for (message of messages; track message.id) {
+                <article class="message" [class.mine]="message.senderId === auth.currentUser()?.id" [class.theirs]="message.senderId !== auth.currentUser()?.id">
+                  <div class="message-bubble">
+                    @if (message.content) { <p [innerHTML]="message.content | richText"></p> }
+                    @if (isImageMessage(message)) {
+                      <img [src]="message.imageUrl || message.attachmentUrl" alt="聊天图片" loading="lazy">
+                    } @else if (message.attachmentUrl) {
+                      <a class="message-file" [href]="message.attachmentUrl" target="_blank" rel="noopener" [download]="message.attachmentName || null">
+                        <i class="bi" [ngClass]="attachmentIcon(message.attachmentKind)"></i>
+                        <span><strong>{{ message.attachmentName || '聊天附件' }}</strong><em>{{ attachmentLabel(message.attachmentKind) }}</em></span>
+                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                      </a>
+                    }
+                    <time>{{ message.createdAt | dt }}</time>
+                  </div>
+                </article>
+              }
+            } @else { <div class="empty-state small">还没有聊天记录，发一句打个招呼。</div> }
           </div>
           <form class="chat-input" [formGroup]="form" (ngSubmit)="send()" enctype="multipart/form-data" novalidate>
-            <div class="chat-input-main"><textarea class="form-control" rows="2" placeholder="输入消息，支持黄豆表情" formControlName="content"></textarea><div class="chat-input-actions"><label class="icon-button file-button" aria-label="选择图片" title="选择图片"><i class="bi bi-image"></i><input class="visually-hidden" type="file" accept="image/*" (change)="onImageFile($event)"></label><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button></div></div><cb-emoji-picker (selected)="appendEmoji($event)" /><div id="chatImagePreview" class="upload-preview compact">@if (imagePreview) { <img [src]="imagePreview" alt="聊天图片预览"> }</div>
+            <div class="chat-input-main"><textarea class="form-control" rows="2" placeholder="输入消息，支持黄豆表情" formControlName="content"></textarea><div class="chat-input-actions"><label class="icon-button file-button" aria-label="选择文件" title="选择文件"><i class="bi bi-file-earmark-arrow-up"></i><input class="visually-hidden" type="file" [attr.accept]="attachmentAccept" (change)="onAttachmentFile($event)"></label><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> 发送</button></div></div><cb-emoji-picker (selected)="appendEmoji($event)" /><div id="chatAttachmentPreview" class="upload-preview compact chat-attachment-preview">@if (attachmentPreviewUrl) { <img [src]="attachmentPreviewUrl" alt="聊天图片预览"> } @else if (attachmentFile) { <div class="selected-file-chip"><i class="bi" [ngClass]="attachmentIcon(attachmentFileKind)"></i><span><strong>{{ attachmentFile.name }}</strong><em>{{ attachmentLabel(attachmentFileKind) }} · {{ formatFileSize(attachmentFile.size) }}</em></span><button type="button" class="icon-button mini" aria-label="移除附件" title="移除附件" (click)="clearAttachmentFile()"><i class="bi bi-x-lg"></i></button></div> }</div>
           </form>
         } @else { <div class="empty-state conversation-empty"><h2>选择一个好友开始聊天</h2><p>聊天消息只出现在这里，不会混入互动通知。</p></div> }
       </section>
@@ -77,8 +104,11 @@ export class ChatPage implements OnInit, OnDestroy {
   messages: ChatMessage[] = [];
   loadingFriends = true;
   loadingConversation = false;
-  imageFile: File | null = null;
-  imagePreview: string | null = null;
+  friendPaneCollapsed = false;
+  attachmentFile: File | null = null;
+  attachmentPreviewUrl: string | null = null;
+  attachmentFileKind: ChatMessage['attachmentKind'] = null;
+  readonly attachmentAccept = 'image/*,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,.csv,.pdf,.md,.markdown,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/markdown,text/plain';
   private friendSearchTerm = '';
   private friendSearchSub?: Subscription;
   private routeSub?: Subscription;
@@ -98,7 +128,7 @@ export class ChatPage implements OnInit, OnDestroy {
     document.body.classList.remove('chat-page');
     this.friendSearchSub?.unsubscribe();
     this.routeSub?.unsubscribe();
-    this.clearImagePreview();
+    this.clearAttachmentPreview();
   }
 
   load() {
@@ -129,11 +159,17 @@ export class ChatPage implements OnInit, OnDestroy {
     }
   }
 
-  onImageFile(event: Event) {
+  onAttachmentFile(event: Event) {
     const input = event.target as HTMLInputElement;
-    this.imageFile = input.files?.[0] || null;
+    const file = input.files?.[0] || null;
     input.value = '';
-    this.refreshImagePreview();
+    if (file && file.size > 20 * 1024 * 1024) {
+      this.toast.warning('文件不能超过 20MB。');
+      this.clearAttachmentFile();
+      return;
+    }
+    this.attachmentFile = file;
+    this.refreshAttachmentPreview();
   }
 
   appendEmoji(emoji: string) {
@@ -146,17 +182,20 @@ export class ChatPage implements OnInit, OnDestroy {
     this.applyFriendFilter();
   }
 
+  toggleFriendPane() {
+    this.friendPaneCollapsed = !this.friendPaneCollapsed;
+  }
+
   send() {
     if (!this.activeFriend) return;
     const content = this.form.value.content || '';
-    if (!content.trim() && !this.imageFile) return;
+    if (!content.trim() && !this.attachmentFile) return;
     const form = new FormData();
     form.set('content', content);
-    if (this.imageFile) form.set('image', this.imageFile);
+    if (this.attachmentFile) form.set('attachment', this.attachmentFile);
     this.chat.send(this.activeFriend.id, form).subscribe(() => {
       this.form.reset();
-      this.imageFile = null;
-      this.clearImagePreview();
+      this.clearAttachmentFile();
       this.load();
     });
   }
@@ -189,16 +228,86 @@ export class ChatPage implements OnInit, OnDestroy {
     if (el) el.scrollTop = el.scrollHeight;
   }
 
-  private refreshImagePreview() {
-    this.clearImagePreview();
-    if (this.imageFile?.type.startsWith('image/')) {
-      this.imagePreview = URL.createObjectURL(this.imageFile);
+  isImageMessage(message: ChatMessage) {
+    return !!message.imageUrl || message.attachmentKind === 'image';
+  }
+
+  latestText(message: ChatMessage | null) {
+    if (!message) return '还没有聊天记录';
+    if (message.content?.trim()) return message.content;
+    if (message.attachmentKind === 'image' || message.imageUrl) return '图片消息';
+    if (message.attachmentKind) return '文件消息';
+    return '消息';
+  }
+
+  attachmentIcon(kind: ChatMessage['attachmentKind']) {
+    switch (kind) {
+      case 'image':
+        return 'bi-file-earmark-image';
+      case 'word':
+        return 'bi-file-earmark-word';
+      case 'excel':
+        return 'bi-file-earmark-spreadsheet';
+      case 'pdf':
+        return 'bi-file-earmark-pdf';
+      case 'markdown':
+        return 'bi-filetype-md';
+      default:
+        return 'bi-file-earmark';
     }
   }
 
-  private clearImagePreview() {
-    if (this.imagePreview) URL.revokeObjectURL(this.imagePreview);
-    this.imagePreview = null;
+  attachmentLabel(kind: ChatMessage['attachmentKind']) {
+    switch (kind) {
+      case 'image':
+        return '图片';
+      case 'word':
+        return 'Word 文档';
+      case 'excel':
+        return '表格文件';
+      case 'pdf':
+        return 'PDF 文档';
+      case 'markdown':
+        return 'Markdown 文档';
+      default:
+        return '文件附件';
+    }
+  }
+
+  formatFileSize(size: number) {
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  clearAttachmentFile() {
+    this.attachmentFile = null;
+    this.attachmentFileKind = null;
+    this.clearAttachmentPreview();
+  }
+
+  private refreshAttachmentPreview() {
+    this.clearAttachmentPreview();
+    this.attachmentFileKind = this.detectAttachmentKind(this.attachmentFile);
+    if (this.attachmentFileKind === 'image' && this.attachmentFile) {
+      this.attachmentPreviewUrl = URL.createObjectURL(this.attachmentFile);
+    }
+  }
+
+  private clearAttachmentPreview() {
+    if (this.attachmentPreviewUrl) URL.revokeObjectURL(this.attachmentPreviewUrl);
+    this.attachmentPreviewUrl = null;
+  }
+
+  private detectAttachmentKind(file: File | null): ChatMessage['attachmentKind'] {
+    if (!file) return null;
+    const suffix = file.name.split('.').pop()?.toLowerCase() || '';
+    if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(suffix)) return 'image';
+    if (['doc', 'docx'].includes(suffix)) return 'word';
+    if (['xls', 'xlsx', 'csv'].includes(suffix)) return 'excel';
+    if (suffix === 'pdf') return 'pdf';
+    if (['md', 'markdown'].includes(suffix)) return 'markdown';
+    return 'file';
   }
 
   private applyFriendFilter() {

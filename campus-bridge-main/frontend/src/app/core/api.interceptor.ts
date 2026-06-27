@@ -21,9 +21,12 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   return next(apiReq).pipe(
     catchError((error: HttpErrorResponse) => {
       const message = error.error?.message || '请求失败，请稍后再试。';
+      const code = error.error?.error?.code;
       if (error.status === 401 && !router.url.startsWith('/login')) {
         toast.warning(message);
         router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+      } else if (code === 'CONTENT_MODERATION_BLOCKED') {
+        toast.warning(message);
       } else if (error.status) {
         toast.error(message);
       }

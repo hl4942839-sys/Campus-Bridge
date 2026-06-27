@@ -50,8 +50,20 @@ export class AuthService {
     );
   }
 
-  register(payload: { username: string; nickname: string; password: string; confirmPassword: string }) {
+  sendRegisterCode(payload: { email: string }) {
+    return this.api.post<{ expiresInMinutes: number; devCode?: string }>('/auth/register/code', payload).pipe(tap((response) => this.toast.success(response.message)));
+  }
+
+  register(payload: { username: string; email: string; code: string; password: string; confirmPassword: string }) {
     return this.api.post<{ user: User }>('/auth/register', payload).pipe(tap((response) => this.toast.success(response.message)));
+  }
+
+  sendPasswordResetCode(payload: { email: string }) {
+    return this.api.post<{ expiresInMinutes: number; devCode?: string }>('/auth/password-reset/code', payload).pipe(tap((response) => this.toast.success(response.message)));
+  }
+
+  resetPassword(payload: { email: string; code: string; newPassword: string; confirmPassword: string }) {
+    return this.api.post<null>('/auth/password-reset', payload).pipe(tap((response) => this.toast.success(response.message)));
   }
 
   logout() {

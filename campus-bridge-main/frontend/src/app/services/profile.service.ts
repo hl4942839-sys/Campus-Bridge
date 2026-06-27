@@ -13,6 +13,26 @@ interface ProfilePayload {
   visibilityLabels: Record<string, string>;
 }
 
+export interface FavoriteItem {
+  id: number;
+  createdAt: string | null;
+  targetType: 'post';
+  targetId: number;
+  title: string;
+  summary: string;
+  url: string;
+  category: string;
+  author: User;
+  likeCount: number;
+  commentCount: number;
+}
+
+export interface FavoritesPayload {
+  owner: User;
+  canView: boolean;
+  items: FavoriteItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly api = inject(ApiService);
@@ -21,8 +41,12 @@ export class ProfileService {
     return this.api.get<ProfilePayload>(`/profiles/${id}`);
   }
 
-  update(payload: { nickname: string; bio: string; defaultActivityVisibility: string }) {
+  update(payload: { nickname: string; bio: string; campusDepartment: string; grade: string; defaultActivityVisibility: string; favoritesVisibility: string }) {
     return this.api.patch<User>('/profiles/me', payload);
+  }
+
+  favorites(id: number) {
+    return this.api.get<FavoritesPayload>(`/profiles/${id}/favorites`);
   }
 
   avatar(form: FormData) {
@@ -33,7 +57,11 @@ export class ProfileService {
     return this.api.post<User>('/profiles/me/cover', form);
   }
 
-  password(payload: { oldPassword: string; newPassword: string; confirmPassword: string }) {
+  sendPasswordCode() {
+    return this.api.post<{ expiresInMinutes: number; devCode?: string }>('/profiles/me/password-code');
+  }
+
+  password(payload: { oldPassword: string; newPassword: string; confirmPassword: string; emailCode: string }) {
     return this.api.post<null>('/profiles/me/password', payload);
   }
 

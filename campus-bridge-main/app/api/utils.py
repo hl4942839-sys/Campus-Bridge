@@ -7,6 +7,8 @@ from typing import Any, Callable
 from flask import jsonify, request
 from flask_login import current_user
 
+from ..services.content_moderation_service import MODERATION_BLOCK_MESSAGE, scan_text_fields
+
 
 def api_response(data: Any = None, message: str = "OK", status: int = 200, error: Any = None):
     return jsonify({"data": data, "message": message, "error": error}), status
@@ -65,6 +67,18 @@ def ensure_permission(check_result: tuple[bool, str]):
     if not ok:
         return api_error(message or "没有权限执行该操作。", 403, "FORBIDDEN")
     return None
+
+
+def ensure_clean_content(fields: dict[str, str | None]):
+    hits = scan_text_fields(fields)
+    if not hits:
+        return None
+    return api_error(
+        MODERATION_BLOCK_MESSAGE,
+        400,
+        "CONTENT_MODERATION_BLOCKED",
+        {"fields": sorted({hit.field for hit in hits}), "categories": sorted({hit.category for hit in hits})},
+    )
 
 
 def int_or_none(value: Any) -> int | None:

@@ -51,6 +51,10 @@ export class AdminService {
     return this.api.delete<null>(`/admin/posts/${id}`);
   }
 
+  moderatePost(id: number, payload: { isPinned?: boolean; isFeatured?: boolean; status?: string }) {
+    return this.api.post<{ id: number; isPinned: boolean; isFeatured: boolean; status: string }>(`/admin/posts/${id}/moderation`, payload);
+  }
+
   comments(params: { q?: string; status?: string; page?: number; pageSize?: number } = {}) {
     return this.api.get<any>('/admin/comments', params);
   }

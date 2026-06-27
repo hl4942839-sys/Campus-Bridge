@@ -7,16 +7,19 @@ from flask_login import current_user
 from sqlalchemy import func, or_
 
 from ..extensions import db
-from ..models import Post, PostCategory, PostComment, PostCommentLike, PostImage, PostLike, Report, User
+from ..models import Post, PostCategory, PostComment, PostCommentLike, PostFavorite, PostImage, PostLike, Report, User
 from ..services.experience_service import add_experience
 from ..services.notification_service import create_notification
 from ..services.permission_service import can_comment, can_post
 from ..services.upload_service import UploadError, save_multiple
 from .serializers import serialize_category, serialize_post, serialize_post_comment
-from .utils import api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload, paginate_query
+from .utils import api_error, api_login_required, api_response, ensure_clean_content, ensure_permission, int_or_none, json_payload, paginate_query
 
 
 bp = Blueprint("api_forum", __name__)
+
+HIGH_LIKE_MIN_COUNT = 20
+HIGH_LIKE_TOP_LIMIT = 10
 
 
 REPORT_REASON_LABELS = {
@@ -31,6 +34,30 @@ REPORT_REASON_LABELS = {
 
 def report_reason_label(value: str) -> str:
     return REPORT_REASON_LABELS.get(value, value)
+
+
+def _high_like_post_ranks() -> dict[int, int]:
+    like_count = func.count(PostLike.id)
+    rows = (
+        db.session.query(PostLike.post_id, like_count.label("like_total"))
+        .join(Post, Post.id == PostLike.post_id)
+        .filter(Post.is_deleted.is_(False))
+        .group_by(PostLike.post_id)
+        .having(like_count >= HIGH_LIKE_MIN_COUNT)
+        .order_by(like_count.desc(), func.max(Post.created_at).desc())
+        .limit(HIGH_LIKE_TOP_LIMIT)
+        .all()
+    )
+    return {int(post_id): index + 1 for index, (post_id, _likes) in enumerate(rows)}
+
+
+def _mark_high_like_posts(posts: list[Post], high_like_ranks: dict[int, int] | None = None) -> list[Post]:
+    high_like_ranks = high_like_ranks or _high_like_post_ranks()
+    for post in posts:
+        rank = high_like_ranks.get(post.id)
+        setattr(post, "_is_high_like", bool(rank))
+        setattr(post, "_high_like_rank", rank)
+    return posts
 
 
 def _hot_posts():
@@ -55,10 +82,23 @@ def _hot_posts():
         .outerjoin(recent_comments, recent_comments.c.post_id == Post.id)
         .filter(Post.is_deleted.is_(False))
         .order_by(recent_like_count.desc(), recent_comment_count.desc(), Post.created_at.desc())
-        .limit(8)
+        .limit(16)
         .all()
     )
-    return [{"post": serialize_post(post), "likes": int(likes or 0)} for post, likes, _comments in rows]
+    high_like_ranks = _high_like_post_ranks()
+    ranked_posts = _mark_high_like_posts([post for post, _likes, _comments in rows], high_like_ranks)
+    post_map = {post.id: post for post in ranked_posts}
+    hot_items = [{"post": serialize_post(post_map.get(post.id, post)), "likes": int(likes or 0)} for post, likes, _comments in rows]
+    seen_ids = {item["post"]["id"] for item in hot_items}
+    if len(hot_items) < 16:
+        fallback_posts = (
+            Post.query.filter(Post.is_deleted.is_(False), ~Post.id.in_(seen_ids) if seen_ids else True)
+            .order_by(Post.created_at.desc())
+            .limit(16 - len(hot_items))
+            .all()
+        )
+        hot_items.extend({"post": serialize_post(post), "likes": int(post.like_count or 0)} for post in _mark_high_like_posts(fallback_posts, high_like_ranks))
+    return hot_items[:16]
 
 @bp.get("/categories")
 @api_login_required
@@ -72,20 +112,47 @@ def categories():
 def list_posts():
     q = request.args.get("q", "").strip()
     category_id = request.args.get("category", type=int)
+    tag = request.args.get("tag", "").strip()
+    sort = request.args.get("sort", "latest").strip()
     query = Post.query.filter_by(is_deleted=False).join(PostCategory).join(User, User.id == Post.author_id)
     if category_id:
         query = query.filter(Post.category_id == category_id)
+    if tag:
+        query = query.filter(Post.tags.ilike(f"%{tag}%"))
     if q:
         like = f"%{q}%"
         query = query.filter(
-            or_(Post.title.ilike(like), Post.content.ilike(like), PostCategory.name.ilike(like), User.nickname.ilike(like))
+            or_(Post.title.ilike(like), Post.content.ilike(like), Post.tags.ilike(like), PostCategory.name.ilike(like), User.nickname.ilike(like))
         )
-    posts, pagination = paginate_query(query.order_by(Post.created_at.desc()))
+    if sort == "hot":
+        like_counts = (
+            db.session.query(PostLike.post_id.label("post_id"), func.count(PostLike.id).label("like_count"))
+            .group_by(PostLike.post_id)
+            .subquery()
+        )
+        query = query.outerjoin(like_counts, like_counts.c.post_id == Post.id).order_by(Post.is_pinned.desc(), func.coalesce(like_counts.c.like_count, 0).desc(), Post.created_at.desc())
+    elif sort == "replies":
+        comment_counts = (
+            db.session.query(PostComment.post_id.label("post_id"), func.count(PostComment.id).label("comment_count"))
+            .filter(PostComment.is_deleted.is_(False))
+            .group_by(PostComment.post_id)
+            .subquery()
+        )
+        query = query.outerjoin(comment_counts, comment_counts.c.post_id == Post.id).order_by(Post.is_pinned.desc(), func.coalesce(comment_counts.c.comment_count, 0).desc(), Post.created_at.desc())
+    else:
+        query = query.order_by(Post.is_pinned.desc(), Post.created_at.desc())
+    posts, pagination = paginate_query(query)
+    high_like_ranks = _high_like_post_ranks()
+    _mark_high_like_posts(posts, high_like_ranks)
     data = {
         "posts": [serialize_post(post) for post in posts],
         "categories": [serialize_category(item) for item in PostCategory.query.order_by(PostCategory.sort_order.asc()).all()],
         "activeCategoryId": category_id,
         "q": q,
+        "tag": tag,
+        "sort": sort,
+        "highLikeIds": list(high_like_ranks.keys()),
+        "highLikeRanks": high_like_ranks,
         "pagination": pagination,
         "hotPosts": _hot_posts(),
     }
@@ -101,6 +168,8 @@ def create_post():
 
     title = request.form.get("title", "").strip()
     content = request.form.get("content", "").strip()
+    tags = _normalize_tags(request.form.get("tags", ""))
+    status = request.form.get("status", "open").strip() or "open"
     category_id = request.form.get("categoryId", type=int) or request.form.get("category_id", type=int)
     errors: dict[str, str] = {}
     if not PostCategory.query.get(category_id):
@@ -109,10 +178,17 @@ def create_post():
         errors["title"] = "标题长度为 2-50 字。"
     if not (1 <= len(content) <= 2000):
         errors["content"] = "正文需为 1-2000 字。"
+    if len(tags) > 160:
+        errors["tags"] = "标签总长度最多 160 字。"
+    if status not in {"open", "solved"}:
+        errors["status"] = "帖子状态不正确。"
     if errors:
         return api_error("发布信息不完整。", 400, "VALIDATION_ERROR", errors)
+    moderation_error = ensure_clean_content({"title": title, "content": content, "tags": tags})
+    if moderation_error:
+        return moderation_error
 
-    post = Post(author=current_user, category_id=category_id, title=title, content=content)
+    post = Post(author=current_user, category_id=category_id, title=title, content=content, tags=tags, status=status)
     db.session.add(post)
     db.session.flush()
     try:
@@ -148,6 +224,8 @@ def update_post(post_id: int):
     payload = json_payload()
     title = str(payload.get("title", post.title)).strip()
     content = str(payload.get("content", post.content)).strip()
+    tags = _normalize_tags(str(payload.get("tags", post.tags or "")))
+    status = str(payload.get("status", post.status or "open")).strip()
     category_id = int_or_none(payload.get("categoryId") or payload.get("category_id")) or post.category_id
     errors: dict[str, str] = {}
     if not PostCategory.query.get(category_id):
@@ -156,8 +234,15 @@ def update_post(post_id: int):
         errors["title"] = "标题长度为 2-50 字。"
     if not (1 <= len(content) <= 2000):
         errors["content"] = "正文需为 1-2000 字。"
+    if len(tags) > 160:
+        errors["tags"] = "标签总长度最多 160 字。"
+    if status not in {"open", "solved"}:
+        errors["status"] = "帖子状态不正确。"
     if errors:
         return api_error("帖子信息不完整。", 400, "VALIDATION_ERROR", errors)
+    moderation_error = ensure_clean_content({"title": title, "content": content, "tags": tags})
+    if moderation_error:
+        return moderation_error
 
     uploaded_files = request.files.getlist("images")
     has_new_images = any(file and file.filename for file in uploaded_files)
@@ -172,6 +257,8 @@ def update_post(post_id: int):
     post.category_id = category_id
     post.title = title
     post.content = content
+    post.tags = tags
+    post.status = status
     if has_new_images:
         for image in post.images.all():
             db.session.delete(image)
@@ -209,6 +296,9 @@ def comment(post_id: int):
     reply_to_id = int_or_none(payload.get("replyToId") or payload.get("reply_to_id")) or parent_id
     if not (1 <= len(content) <= 800):
         return api_error("评论内容需为 1-800 字。", 400, "VALIDATION_ERROR", {"content": "评论内容不符合要求。"})
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
 
     parent = None
     notification_target = None
@@ -249,6 +339,33 @@ def like_post(post_id: int):
         message = "已点赞。"
     db.session.commit()
     return api_response({"likeCount": post.like_count, "liked": post.liked_by(current_user)}, message)
+
+
+@bp.post("/posts/<int:post_id>/favorite")
+@api_login_required
+def favorite_post(post_id: int):
+    post = Post.query.filter_by(id=post_id, is_deleted=False).first()
+    if not post:
+        return api_error("帖子不存在。", 404, "NOT_FOUND")
+    existing = PostFavorite.query.filter_by(post_id=post.id, user_id=current_user.id).first()
+    if existing:
+        db.session.delete(existing)
+        message = "已取消收藏。"
+    else:
+        db.session.add(PostFavorite(post=post, user=current_user))
+        message = "已收藏。"
+    db.session.commit()
+    return api_response({"favoriteCount": post.favorites.count(), "favorited": post.favorited_by(current_user)}, message)
+
+
+def _normalize_tags(value: str) -> str:
+    raw_tags = [tag.strip().lstrip("#") for tag in value.replace("，", ",").replace("、", ",").split(",")]
+    tags: list[str] = []
+    for tag in raw_tags:
+        if not tag or tag in tags:
+            continue
+        tags.append(tag[:16])
+    return ",".join(tags[:6])
 
 
 @bp.post("/comments/<int:comment_id>/like")

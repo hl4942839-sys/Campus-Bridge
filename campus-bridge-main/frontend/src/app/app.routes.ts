@@ -5,6 +5,7 @@ export const routes: Routes = [
   { path: '', redirectTo: 'forum', pathMatch: 'full' },
   { path: 'login', loadComponent: () => import('./pages/auth-pages').then((m) => m.LoginPage), title: '登录 - Campus Bridge' },
   { path: 'register', loadComponent: () => import('./pages/auth-pages').then((m) => m.RegisterPage), title: '注册 - Campus Bridge' },
+  { path: 'search', canActivate: [authGuard], loadComponent: () => import('./pages/search-page').then((m) => m.SearchPage), title: '全站搜索 - Campus Bridge' },
   { path: 'forum', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumListPage), title: '论坛 - Campus Bridge' },
   { path: 'forum/new', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumCreatePage), title: '发布帖子 - Campus Bridge' },
   { path: 'forum/posts/:id/edit', canActivate: [authGuard], loadComponent: () => import('./pages/forum-pages').then((m) => m.ForumCreatePage), title: '编辑帖子 - Campus Bridge' },

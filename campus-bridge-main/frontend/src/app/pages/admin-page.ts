@@ -145,7 +145,7 @@ interface DashboardChartItem {
 
         @if (!loading && section === 'reports') {
           <header class="tool-header admin-section-head"><div><h1>举报管理</h1><p>审核举报、删除违规内容或处罚用户。</p></div><form class="admin-filter-bar" (submit)="$event.preventDefault(); applyAdminSearch('reports', 'reporter', reportReporter.value)"><input #reportReporter class="form-control" [value]="filterValue('reporter')" placeholder="举报人昵称或账号"><button class="btn btn-dark" type="submit"><i class="bi bi-search"></i> 搜索</button><select #reportTarget class="form-select" (change)="applyAdminFilter('reports', { targetType: reportTarget.value })"><option value="all" [selected]="filterValue('targetType','all') === 'all'">全部对象</option><option value="post" [selected]="filterValue('targetType') === 'post'">帖子</option><option value="post_comment" [selected]="filterValue('targetType') === 'post_comment'">帖子评论</option><option value="course_review" [selected]="filterValue('targetType') === 'course_review'">课程评价</option><option value="course_review_reply" [selected]="filterValue('targetType') === 'course_review_reply'">评价回复</option><option value="activity" [selected]="filterValue('targetType') === 'activity'">个人动态</option><option value="activity_comment" [selected]="filterValue('targetType') === 'activity_comment'">动态评论</option><option value="user" [selected]="filterValue('targetType') === 'user'">用户</option><option value="chat_user" [selected]="filterValue('targetType') === 'chat_user'">聊天用户</option></select><select #reportStatus class="form-select" (change)="applyAdminFilter('reports', { status: reportStatus.value })">@for (item of reportStatuses; track item.key) { <option [value]="item.key" [selected]="status === item.key">{{ item.label }}</option> }</select></form></header>
-          <section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>时间</th><th>举报人</th><th>被举报人</th><th>对象</th><th>原因</th><th>状态</th><th>操作</th></tr></thead><tbody>@for (report of data?.reports || []; track report.id) { <tr><td>{{ report.createdAt | dt }}</td><td>{{ report.reporter.nickname }}</td><td>{{ report.reportedUser?.nickname || '无' }}</td><td>{{ report.targetSummary }}</td><td><strong>{{ report.reason }}</strong><br><small>{{ report.description }}</small></td><td><span class="status-badge status-{{ report.status }}">{{ statusLabel(report.status) }}</span></td><td><div class="table-actions"><button class="btn btn-sm btn-outline-success" (click)="handleReport(report.id,'resolve')">标记处理</button><button class="btn btn-sm btn-outline-secondary" (click)="handleReport(report.id,'reject')">驳回</button><button class="btn btn-sm btn-outline-danger" (click)="handleReport(report.id,'delete')">删除内容</button>@if (report.reportedUser) { <button class="btn btn-sm btn-danger" (click)="punishReport(report)">处罚</button> }</div></td></tr> } @empty { <tr><td colspan="7" class="text-muted">暂无举报。</td></tr> }</tbody></table></div><cb-pagination [page]="data?.pagination?.page || currentPage()" [pageSize]="data?.pagination?.pageSize || pageSize" [total]="data?.pagination?.total || 0" (pageChange)="changePage($event)" /></section>
+          <section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>时间</th><th>举报人</th><th>被举报人</th><th>对象</th><th>原因</th><th>风险/SLA</th><th>状态</th><th>操作</th></tr></thead><tbody>@for (report of data?.reports || []; track report.id) { <tr><td>{{ report.createdAt | dt }}</td><td>{{ report.reporter.nickname }}</td><td>{{ report.reportedUser?.nickname || '无' }}</td><td>{{ report.targetSummary }}</td><td><strong>{{ report.reason }}</strong><br><small>{{ report.description }}</small></td><td><span class="risk-badge risk-{{ report.riskLevel || 'normal' }}">{{ riskLabel(report.riskLevel) }}</span><br><small class="sla-text sla-{{ report.slaState || 'ok' }}">{{ report.slaHours || 0 }} 小时</small></td><td><span class="status-badge status-{{ report.status }}">{{ statusLabel(report.status) }}</span></td><td><div class="table-actions"><button class="btn btn-sm btn-outline-success" (click)="handleReport(report.id,'resolve')">标记处理</button><button class="btn btn-sm btn-outline-secondary" (click)="handleReport(report.id,'reject')">驳回</button><button class="btn btn-sm btn-outline-danger" (click)="handleReport(report.id,'delete')">删除内容</button>@if (report.reportedUser) { <button class="btn btn-sm btn-danger" (click)="punishReport(report)">处罚</button> }</div></td></tr> } @empty { <tr><td colspan="8" class="text-muted">暂无举报。</td></tr> }</tbody></table></div><cb-pagination [page]="data?.pagination?.page || currentPage()" [pageSize]="data?.pagination?.pageSize || pageSize" [total]="data?.pagination?.total || 0" (pageChange)="changePage($event)" /></section>
         }
 
         @if (!loading && section === 'users') {
@@ -154,7 +154,7 @@ interface DashboardChartItem {
           <section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>用户</th><th>角色</th><th>经验</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead><tbody>@for (user of data?.users || []; track user.id) { <tr><td><div class="table-user"><cb-avatar [user]="user" size="sm" /><span><strong>{{ user.nickname }}</strong><small>@{{ user.username }}</small></span></div></td><td>{{ user.role }}</td><td>{{ user.experience }} · <cb-level [user]="user" /></td><td>{{ user.createdAt | dateOnly }}</td><td><span class="status-badge" [class.status-rejected]="!user.accountActive" [class.status-pending]="user.deactivationRequested || user.hasActivePunishment" [class.status-resolved]="user.accountActive && !user.deactivationRequested && !user.hasActivePunishment">{{ !user.accountActive ? '已停用' : user.deactivationRequested ? '注销待审' : user.hasActivePunishment ? '处罚中' : '正常' }}</span></td><td><div class="table-actions"><a class="btn btn-sm btn-outline-primary" [routerLink]="['/profiles', user.id]">主页</a><button class="btn btn-sm btn-danger" (click)="punishUser(user)">处罚</button></div></td></tr> } @empty { <tr><td colspan="6" class="text-muted">没有找到用户。</td></tr> }</tbody></table></div><cb-pagination [page]="data?.pagination?.page || currentPage()" [pageSize]="data?.pagination?.pageSize || pageSize" [total]="data?.pagination?.total || 0" (pageChange)="changePage($event)" /></section>
         }
 
-        @if (!loading && section === 'posts') { <header class="tool-header admin-section-head"><div><h1>帖子管理</h1><p>搜索帖子并删除违规内容。</p></div><form class="admin-filter-bar" (submit)="$event.preventDefault(); applyAdminSearch('posts', 'q', postQuery.value)"><input #postQuery class="form-control" [value]="data?.q || ''" placeholder="标题或正文"><button class="btn btn-dark" type="submit"><i class="bi bi-search"></i> 搜索</button><select #postCategory class="form-select" (change)="applyAdminFilter('posts', { categoryId: postCategory.value })"><option value="" [selected]="!filterValue('categoryId')">全部分类</option>@for (category of auth.categories(); track category.id) { <option [value]="category.id" [selected]="numberFilterValue('categoryId') === category.id">{{ category.name }}</option> }</select><select #postStatus class="form-select" (change)="applyAdminFilter('posts', { status: postStatus.value })"><option value="all" [selected]="filterValue('status','all') === 'all'">全部状态</option><option value="active" [selected]="filterValue('status') === 'active'">正常</option><option value="deleted" [selected]="filterValue('status') === 'deleted'">已删除</option></select></form></header><section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>标题</th><th>作者</th><th>分类</th><th>时间</th><th>状态</th><th>操作</th></tr></thead><tbody>@for (post of data?.posts || []; track post.id) { <tr><td><a [routerLink]="['/forum/posts', post.id]">{{ post.title }}</a></td><td>{{ post.author.nickname }}</td><td>{{ post.category.name }}</td><td>{{ post.createdAt | dt }}</td><td>{{ post.isDeleted ? '已删除' : '正常' }}</td><td>@if (!post.isDeleted) { <button class="btn btn-sm btn-outline-danger" (click)="deletePost(post.id)">删除</button> }</td></tr> } @empty { <tr><td colspan="6" class="text-muted">没有找到帖子。</td></tr> }</tbody></table></div><cb-pagination [page]="data?.pagination?.page || currentPage()" [pageSize]="data?.pagination?.pageSize || pageSize" [total]="data?.pagination?.total || 0" (pageChange)="changePage($event)" /></section> }
+        @if (!loading && section === 'posts') { <header class="tool-header admin-section-head"><div><h1>帖子管理</h1><p>搜索帖子，设置置顶/精华/已解决，并删除违规内容。</p></div><form class="admin-filter-bar" (submit)="$event.preventDefault(); applyAdminSearch('posts', 'q', postQuery.value)"><input #postQuery class="form-control" [value]="data?.q || ''" placeholder="标题或正文"><button class="btn btn-dark" type="submit"><i class="bi bi-search"></i> 搜索</button><select #postCategory class="form-select" (change)="applyAdminFilter('posts', { categoryId: postCategory.value })"><option value="" [selected]="!filterValue('categoryId')">全部分类</option>@for (category of auth.categories(); track category.id) { <option [value]="category.id" [selected]="numberFilterValue('categoryId') === category.id">{{ category.name }}</option> }</select><select #postStatus class="form-select" (change)="applyAdminFilter('posts', { status: postStatus.value })"><option value="all" [selected]="filterValue('status','all') === 'all'">全部状态</option><option value="active" [selected]="filterValue('status') === 'active'">正常</option><option value="deleted" [selected]="filterValue('status') === 'deleted'">已删除</option></select></form></header><section class="table-surface admin-table-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>标题</th><th>作者</th><th>分类</th><th>时间</th><th>状态</th><th>运营标记</th><th>操作</th></tr></thead><tbody>@for (post of data?.posts || []; track post.id) { <tr><td><a [routerLink]="['/forum/posts', post.id]">{{ post.title }}</a></td><td>{{ post.author.nickname }}</td><td>{{ post.category.name }}</td><td>{{ post.createdAt | dt }}</td><td><span class="status-badge" [class.status-rejected]="post.isDeleted" [class.status-resolved]="!post.isDeleted">{{ post.isDeleted ? '已删除' : post.status === 'solved' ? '已解决' : '讨论中' }}</span></td><td><div class="admin-post-flags">@if (post.isPinned) { <span class="post-state-token strong">置顶</span> } @if (post.isFeatured) { <span class="post-state-token warm">精华</span> } @if (!post.isPinned && !post.isFeatured) { <span class="text-muted">常规</span> }</div></td><td>@if (!post.isDeleted) { <div class="table-actions admin-post-actions"><button class="btn btn-sm" [class.btn-primary]="post.isPinned" [class.btn-outline-primary]="!post.isPinned" (click)="togglePostFlag(post, 'isPinned')">{{ post.isPinned ? '取消置顶' : '置顶' }}</button><button class="btn btn-sm" [class.btn-warning]="post.isFeatured" [class.btn-outline-warning]="!post.isFeatured" (click)="togglePostFlag(post, 'isFeatured')">{{ post.isFeatured ? '取消精华' : '精华' }}</button><button class="btn btn-sm" [class.btn-success]="post.status === 'solved'" [class.btn-outline-success]="post.status !== 'solved'" (click)="togglePostStatus(post)">{{ post.status === 'solved' ? '已解决' : '讨论中' }}</button><button class="btn btn-sm btn-outline-danger" (click)="deletePost(post.id)">删除</button></div> }</td></tr> } @empty { <tr><td colspan="7" class="text-muted">没有找到帖子。</td></tr> }</tbody></table></div><cb-pagination [page]="data?.pagination?.page || currentPage()" [pageSize]="data?.pagination?.pageSize || pageSize" [total]="data?.pagination?.total || 0" (pageChange)="changePage($event)" /></section> }
 
         @if (!loading && section === 'courses') {
           <header class="tool-header admin-section-head"><div><h1>课程管理</h1><p>维护课程图片、名称、院系、老师和学期信息。</p></div><div class="admin-course-toolbar"><form class="admin-filter-bar" (submit)="$event.preventDefault(); applyAdminSearch('courses', 'q', courseQuery.value)"><input #courseQuery class="form-control" [value]="courseData?.q || ''" placeholder="课程名、老师或院系"><button class="btn btn-dark" type="submit"><i class="bi bi-search"></i> 搜索</button><select #courseStatus class="form-select" (change)="applyAdminFilter('courses', { courseStatus: courseStatus.value })"><option value="all" [selected]="filterValue('courseStatus','all') === 'all'">全部状态</option><option value="active" [selected]="filterValue('courseStatus') === 'active'">正常显示</option><option value="deleted" [selected]="filterValue('courseStatus') === 'deleted'">已删除隐藏</option></select></form><button class="btn btn-primary" type="button" (click)="newCourse()"><i class="bi bi-plus-lg"></i> 新增课程</button></div></header>
@@ -224,6 +224,7 @@ export class AdminPage implements OnInit, OnDestroy {
   };
   private routeSub: Subscription | null = null;
   private kpiFrameIds: number[] = [];
+  private themeObserver?: MutationObserver;
   readonly pageSize = 20;
 
   readonly navItems = [
@@ -270,11 +271,19 @@ export class AdminPage implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
+    this.themeObserver = new MutationObserver(() => {
+      if (this.analyticsData) {
+        this.buildChartOptions();
+        this.cdr.detectChanges();
+      }
+    });
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     this.routeSub = combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(() => this.load());
   }
 
   ngOnDestroy() {
     this.routeSub?.unsubscribe();
+    this.themeObserver?.disconnect();
     this.kpiFrameIds.forEach((id) => cancelAnimationFrame(id));
     this.kpiFrameIds = [];
     this.clearCourseImagePreview();
@@ -527,52 +536,101 @@ export class AdminPage implements OnInit, OnDestroy {
   }
 
   private glassTooltip(trigger: 'axis' | 'item' = 'axis') {
+    const theme = this.chartTheme();
     return {
       trigger,
-      backgroundColor: 'rgba(255, 255, 255, 0.78)',
-      borderColor: 'rgba(143, 161, 154, 0.26)',
+      backgroundColor: theme.tooltipBg,
+      borderColor: theme.tooltipBorder,
       borderWidth: 1,
-      textStyle: { color: '#263c3f', fontSize: 12, fontWeight: 600 },
-      extraCssText: 'border-radius:14px;box-shadow:0 18px 48px rgba(40,63,67,.15);backdrop-filter:blur(18px);',
+      textStyle: { color: theme.text, fontSize: 12, fontWeight: 650 },
+      extraCssText: `border-radius:14px;box-shadow:${theme.tooltipShadow};backdrop-filter:blur(18px);`,
     };
+  }
+
+  private isDarkTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  }
+
+  private chartTheme() {
+    const dark = this.isDarkTheme();
+    return {
+      dark,
+      text: dark ? '#effbf7' : '#263c3f',
+      muted: dark ? '#d6eee9' : '#53666a',
+      axis: dark ? '#c7e2de' : '#718487',
+      axisStrong: dark ? '#e5f7f2' : '#43595c',
+      line: dark ? 'rgba(202, 231, 225, 0.48)' : '#d7e2df',
+      split: dark ? 'rgba(202, 231, 225, 0.2)' : 'rgba(141, 160, 154, 0.18)',
+      labelLine: dark ? 'rgba(213, 238, 233, 0.62)' : 'rgba(83, 102, 106, .36)',
+      label: dark ? '#eaf8f4' : '#2d4548',
+      labelSoft: dark ? '#cfe8e3' : '#74888a',
+      backgroundBar: dark ? 'rgba(218, 242, 236, 0.13)' : 'rgba(141, 160, 154, 0.1)',
+      border: dark ? 'rgba(238, 249, 246, 0.86)' : 'rgba(255,255,255,.8)',
+      tooltipBg: dark ? 'rgba(19, 34, 36, 0.9)' : 'rgba(255, 255, 255, 0.78)',
+      tooltipBorder: dark ? 'rgba(196, 226, 221, 0.34)' : 'rgba(143, 161, 154, 0.26)',
+      tooltipShadow: dark ? '0 18px 48px rgba(0,0,0,.34)' : '0 18px 48px rgba(40,63,67,.15)',
+      palette: dark
+        ? ['#9ee0d3', '#ffd37a', '#c9b9ff', '#f39aa4', '#9cc8ff', '#b7d99e', '#ffae82', '#b1dff5']
+        : ['#6f9e93', '#d4b169', '#a99bcf', '#bd7f84', '#6f92bb', '#8eb17b', '#d68b67', '#7fa8c1'],
+      linePalette: dark
+        ? ['#9ee0d3', '#ffd37a', '#c9b9ff', '#f39aa4', '#9cc8ff']
+        : ['#6f9e93', '#d4b169', '#a99bcf', '#bd7f84', '#6f92bb'],
+      coursePair: dark ? ['#b8e7de', '#ffd47f'] : ['#8fb1a7', '#d4b169'],
+    };
+  }
+
+  private axisLabel(strong = false) {
+    const theme = this.chartTheme();
+    return { color: strong ? theme.axisStrong : theme.axis, fontWeight: strong ? 800 : 700 };
+  }
+
+  private splitLine() {
+    return { lineStyle: { color: this.chartTheme().split } };
+  }
+
+  private chartLegend(position: Record<string, unknown> = {}) {
+    const theme = this.chartTheme();
+    return { icon: 'roundRect', textStyle: { color: theme.muted, fontWeight: 720 }, ...position };
   }
 
   private contentTrendOption(): EChartsCoreOption {
     const rows = this.analyticsData?.contentTrend || [];
     const dates = rows.map((row: any) => this.shortDate(row.date));
+    const theme = this.chartTheme();
     return {
-      color: ['#6f9e93', '#d4b169', '#a99bcf', '#bd7f84', '#6f92bb'],
+      color: theme.linePalette,
       tooltip: this.glassTooltip('axis'),
-      legend: { top: 0, right: 8, icon: 'roundRect', itemWidth: 12, itemHeight: 7, textStyle: { color: '#53666a', fontWeight: 650 } },
+      legend: { ...this.chartLegend({ top: 0, right: 8 }), itemWidth: 12, itemHeight: 7 },
       grid: { left: 38, right: 24, top: 58, bottom: 34 },
       xAxis: {
         type: 'category',
         boundaryGap: false,
         data: dates,
         axisTick: { show: false },
-        axisLine: { lineStyle: { color: '#d7e2df' } },
-        axisLabel: { color: '#718487', fontWeight: 650 },
+        axisLine: { lineStyle: { color: theme.line } },
+        axisLabel: this.axisLabel(),
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#718487', fontWeight: 650 },
-        splitLine: { lineStyle: { color: 'rgba(141, 160, 154, 0.18)' } },
+        axisLabel: this.axisLabel(),
+        splitLine: this.splitLine(),
       },
       dataZoom: [{ type: 'inside' }],
       series: [
-        { name: '帖子', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { opacity: 0.16 }, data: rows.map((row: any) => row.posts) },
-        { name: '评论', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { opacity: 0.1 }, data: rows.map((row: any) => row.comments) },
-        { name: '课程评价', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { opacity: 0.1 }, data: rows.map((row: any) => row.reviews) },
-        { name: '动态', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 2.5 }, data: rows.map((row: any) => row.activities) },
-        { name: '聊天', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 2.5 }, data: rows.map((row: any) => row.messages) },
+        { name: '帖子', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3.5 }, areaStyle: { opacity: theme.dark ? 0.24 : 0.16 }, data: rows.map((row: any) => row.posts) },
+        { name: '评论', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3.2 }, areaStyle: { opacity: theme.dark ? 0.18 : 0.1 }, data: rows.map((row: any) => row.comments) },
+        { name: '课程评价', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3.2 }, areaStyle: { opacity: theme.dark ? 0.18 : 0.1 }, data: rows.map((row: any) => row.reviews) },
+        { name: '动态', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3 }, data: rows.map((row: any) => row.activities) },
+        { name: '聊天', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 3 }, data: rows.map((row: any) => row.messages) },
       ],
     };
   }
 
   private reportGovernanceOption(): EChartsCoreOption {
     const { rows, total, pending, handled } = this.reportSummary();
+    const theme = this.chartTheme();
     const pendingVisualValue = pending > 0 ? pending : total > 0 ? Math.max(total * 0.045, 0.22) : 0;
-    const outerPalette = ['#79a99f', '#c9878f', '#a99bcf', '#8fa4ad', '#c7a86d', '#8cae75'];
+    const outerPalette = theme.dark ? ['#9ee0d3', '#f29ca7', '#c9b9ff', '#b9d4da', '#ffd37a', '#b7d99e'] : ['#79a99f', '#c9878f', '#a99bcf', '#8fa4ad', '#c7a86d', '#8cae75'];
     const innerClosedColor = {
       type: 'linear',
       x: 0,
@@ -580,8 +638,8 @@ export class AdminPage implements OnInit, OnDestroy {
       x2: 1,
       y2: 1,
       colorStops: [
-        { offset: 0, color: '#456f85' },
-        { offset: 1, color: '#7aa9ad' },
+        { offset: 0, color: theme.dark ? '#8fd0ff' : '#456f85' },
+        { offset: 1, color: theme.dark ? '#a4eee8' : '#7aa9ad' },
       ],
     };
     const innerPendingColor = {
@@ -591,8 +649,8 @@ export class AdminPage implements OnInit, OnDestroy {
       x2: 1,
       y2: 1,
       colorStops: [
-        { offset: 0, color: '#b9824f' },
-        { offset: 1, color: '#e6c27a' },
+        { offset: 0, color: theme.dark ? '#ffc277' : '#b9824f' },
+        { offset: 1, color: theme.dark ? '#ffe098' : '#e6c27a' },
       ],
     };
     return {
@@ -610,7 +668,7 @@ export class AdminPage implements OnInit, OnDestroy {
         itemWidth: 11,
         itemHeight: 11,
         itemGap: 18,
-        textStyle: { color: '#53666a', fontWeight: 650 },
+        textStyle: { color: theme.muted, fontWeight: 720 },
       },
       graphic: [
         {
@@ -619,7 +677,7 @@ export class AdminPage implements OnInit, OnDestroy {
           top: '34%',
           style: {
             text: String(total),
-            fill: '#22393d',
+            fill: theme.text,
             fontSize: 38,
             fontWeight: 900,
             align: 'center',
@@ -631,7 +689,7 @@ export class AdminPage implements OnInit, OnDestroy {
           top: '51%',
           style: {
             text: '举报总量',
-            fill: '#74888a',
+            fill: theme.labelSoft,
             fontSize: 12,
             fontWeight: 700,
             align: 'center',
@@ -651,7 +709,7 @@ export class AdminPage implements OnInit, OnDestroy {
             show: true,
             position: 'outside',
             distanceToLabelLine: 6,
-            color: '#2d4548',
+            color: theme.label,
             fontSize: 12,
             fontWeight: 780,
             width: 82,
@@ -663,13 +721,13 @@ export class AdminPage implements OnInit, OnDestroy {
             length: 60,
             length2: 8,
             smooth: 0.12,
-            lineStyle: { color: 'rgba(83, 102, 106, .36)' },
+            lineStyle: { color: theme.labelLine, width: theme.dark ? 1.4 : 1 },
           },
-          itemStyle: { borderRadius: 12, borderColor: 'rgba(255,255,255,.88)', borderWidth: 2 },
+          itemStyle: { borderRadius: 12, borderColor: theme.border, borderWidth: 2 },
           emphasis: { scale: true, scaleSize: 6, focus: 'self' },
           data: [
-            { name: '已闭环', value: handled, actualValue: handled, label: { color: '#2d4548', opacity: 1, fontWeight: 780 }, itemStyle: { color: innerClosedColor, opacity: 1 } },
-            { name: '待处理', value: pendingVisualValue, actualValue: pending, label: { color: '#2d4548', opacity: 1, fontWeight: 780 }, itemStyle: { color: innerPendingColor, opacity: 1 } },
+            { name: '已闭环', value: handled, actualValue: handled, label: { color: theme.label, opacity: 1, fontWeight: 820 }, itemStyle: { color: innerClosedColor, opacity: 1 } },
+            { name: '待处理', value: pendingVisualValue, actualValue: pending, label: { color: theme.label, opacity: 1, fontWeight: 820 }, itemStyle: { color: innerPendingColor, opacity: 1 } },
           ],
         },
         {
@@ -680,16 +738,16 @@ export class AdminPage implements OnInit, OnDestroy {
           padAngle: 3,
           startAngle: 90,
           avoidLabelOverlap: true,
-          itemStyle: { borderRadius: 12, borderColor: 'rgba(255,255,255,.8)', borderWidth: 2 },
+          itemStyle: { borderRadius: 12, borderColor: theme.border, borderWidth: 2 },
           label: {
-            color: '#2d4548',
+            color: theme.label,
             fontSize: 12,
-            fontWeight: 740,
+            fontWeight: 800,
             width: 92,
             overflow: 'truncate',
             formatter: (params: any) => `${params.name} ${params.value}`,
           },
-          labelLine: { length: 12, length2: 8, lineStyle: { color: 'rgba(83, 102, 106, .36)' } },
+          labelLine: { length: 12, length2: 8, lineStyle: { color: theme.labelLine, width: theme.dark ? 1.4 : 1 } },
           data: rows.map((row: any, index: number) => ({
             name: row.label,
             value: row.value,
@@ -702,7 +760,8 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private categoryPostsOption(): EChartsCoreOption {
     const rows = this.analyticsData?.categoryPosts || [];
-    const palette = ['#6f9e93', '#d4b169', '#a99bcf', '#bd7f84', '#6f92bb', '#8eb17b', '#d68b67', '#7fa8c1'];
+    const theme = this.chartTheme();
+    const palette = theme.palette;
     const data = rows.map((row: any, index: number) => ({
       name: row.name,
       value: row.value,
@@ -716,15 +775,15 @@ export class AdminPage implements OnInit, OnDestroy {
       grid: { left: 96, right: 28, top: 22, bottom: 30, containLabel: true },
       xAxis: {
         type: 'value',
-        axisLabel: { color: '#718487', fontWeight: 650 },
-        splitLine: { lineStyle: { color: 'rgba(141, 160, 154, 0.18)' } },
+        axisLabel: this.axisLabel(),
+        splitLine: this.splitLine(),
       },
       yAxis: {
         type: 'category',
         data: rows.map((row: any) => row.name),
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: '#43595c', fontWeight: 780, width: 84, overflow: 'truncate' },
+        axisLabel: { ...this.axisLabel(true), width: 84, overflow: 'truncate' },
       },
       series: [{
         name: '帖子数',
@@ -732,8 +791,8 @@ export class AdminPage implements OnInit, OnDestroy {
         data,
         barMaxWidth: 20,
         showBackground: true,
-        backgroundStyle: { color: 'rgba(143, 161, 154, 0.1)', borderRadius: [0, 14, 14, 0] },
-        label: { show: true, position: 'right', color: '#53666a', fontWeight: 780 },
+        backgroundStyle: { color: theme.backgroundBar, borderRadius: [0, 14, 14, 0] },
+        label: { show: true, position: 'right', color: theme.muted, fontWeight: 820 },
         emphasis: { focus: 'series' },
       }],
     };
@@ -741,17 +800,19 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private interactionMixOption(): EChartsCoreOption {
     const rows = this.analyticsData?.interactionMix || [];
+    const theme = this.chartTheme();
     return {
-      color: ['#6f9e93', '#d4b169', '#bd7f84', '#a99bcf', '#6f92bb', '#9ba6aa'],
+      color: theme.dark ? ['#9ee0d3', '#ffd37a', '#f29ca7', '#c9b9ff', '#9cc8ff', '#c5d1d4'] : ['#6f9e93', '#d4b169', '#bd7f84', '#a99bcf', '#6f92bb', '#9ba6aa'],
       tooltip: this.glassTooltip('item'),
-      legend: { bottom: 0, icon: 'circle', textStyle: { color: '#53666a', fontWeight: 650 } },
+      legend: { ...this.chartLegend({ bottom: 0 }), icon: 'circle' },
       series: [{
         type: 'pie',
         roseType: 'radius',
         radius: ['18%', '72%'],
         center: ['50%', '42%'],
-        itemStyle: { borderRadius: 10, borderColor: 'rgba(255,255,255,.78)', borderWidth: 2 },
-        label: { color: '#2d4548', fontWeight: 720 },
+        itemStyle: { borderRadius: 10, borderColor: theme.border, borderWidth: 2 },
+        label: { color: theme.label, fontWeight: 820 },
+        labelLine: { lineStyle: { color: theme.labelLine, width: theme.dark ? 1.4 : 1 } },
         data: rows.map((row: any) => ({ name: row.name, value: row.value })),
       }],
     };
@@ -759,31 +820,33 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private departmentOption(): EChartsCoreOption {
     const rows = this.analyticsData?.courseDepartments || [];
+    const theme = this.chartTheme();
     return {
-      color: ['#8fb1a7', '#d4b169'],
+      color: theme.coursePair,
       tooltip: this.glassTooltip('axis'),
-      legend: { top: 0, right: 8, icon: 'roundRect', textStyle: { color: '#53666a', fontWeight: 650 } },
+      legend: this.chartLegend({ top: 0, right: 8 }),
       grid: { left: 38, right: 38, top: 58, bottom: 56 },
       xAxis: {
         type: 'category',
         data: rows.map((row: any) => row.department),
         axisTick: { show: false },
-        axisLabel: { interval: 0, rotate: 18, color: '#53666a', fontWeight: 650 },
+        axisLabel: { ...this.axisLabel(), interval: 0, rotate: 18 },
       },
       yAxis: [
-        { type: 'value', name: '数量', axisLabel: { color: '#718487', fontWeight: 650 }, splitLine: { lineStyle: { color: 'rgba(141, 160, 154, 0.18)' } } },
-        { type: 'value', name: '评分', min: 0, max: 10, axisLabel: { color: '#718487', fontWeight: 650 }, splitLine: { show: false } },
+        { type: 'value', name: '数量', nameTextStyle: { color: theme.muted, fontWeight: 700 }, axisLabel: this.axisLabel(), splitLine: this.splitLine() },
+        { type: 'value', name: '评分', min: 0, max: 10, nameTextStyle: { color: theme.muted, fontWeight: 700 }, axisLabel: this.axisLabel(), splitLine: { show: false } },
       ],
       series: [
         { name: '评价数', type: 'bar', data: rows.map((row: any) => row.reviews), barMaxWidth: 24, itemStyle: { borderRadius: [12, 12, 0, 0] } },
-        { name: '平均分', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 8, lineStyle: { width: 3 }, data: rows.map((row: any) => row.averageScore) },
+        { name: '平均分', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 8, lineStyle: { width: 3.5 }, data: rows.map((row: any) => row.averageScore) },
       ],
     };
   }
 
   private topCoursesOption(): EChartsCoreOption {
     const rows = [...(this.analyticsData?.topCourses || [])].reverse();
-    const palette = ['#6f9e93', '#d4b169', '#a99bcf', '#bd7f84', '#6f92bb', '#8eb17b', '#d68b67', '#7fa8c1'];
+    const theme = this.chartTheme();
+    const palette = theme.palette;
     const data = rows.map((row: any, index: number) => ({
       name: row.name,
       value: row.reviewCount,
@@ -797,15 +860,15 @@ export class AdminPage implements OnInit, OnDestroy {
       grid: { left: 116, right: 32, top: 24, bottom: 28, containLabel: true },
       xAxis: {
         type: 'value',
-        axisLabel: { color: '#718487', fontWeight: 650 },
-        splitLine: { lineStyle: { color: 'rgba(141, 160, 154, 0.18)' } },
+        axisLabel: this.axisLabel(),
+        splitLine: this.splitLine(),
       },
       yAxis: {
         type: 'category',
         data: rows.map((row: any) => row.name),
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: '#43595c', fontWeight: 780, width: 104, overflow: 'truncate' },
+        axisLabel: { ...this.axisLabel(true), width: 104, overflow: 'truncate' },
       },
       series: [{
         name: '评价数',
@@ -813,8 +876,8 @@ export class AdminPage implements OnInit, OnDestroy {
         data,
         barMaxWidth: 18,
         showBackground: true,
-        backgroundStyle: { color: 'rgba(141, 160, 154, 0.1)', borderRadius: [0, 14, 14, 0] },
-        label: { show: true, position: 'right', color: '#23393d', fontWeight: 820 },
+        backgroundStyle: { color: theme.backgroundBar, borderRadius: [0, 14, 14, 0] },
+        label: { show: true, position: 'right', color: theme.text, fontWeight: 850 },
         emphasis: { focus: 'series' },
       }],
     };
@@ -879,6 +942,10 @@ export class AdminPage implements OnInit, OnDestroy {
   statusLabel(status: string) {
     const item = this.reportStatuses.find((row) => row.key === status);
     return item?.label || status;
+  }
+
+  riskLabel(level?: string) {
+    return level === 'high' ? '高风险' : level === 'medium' ? '中风险' : '常规';
   }
 
   newCourse() {
@@ -1007,6 +1074,25 @@ export class AdminPage implements OnInit, OnDestroy {
   async deletePost(id: number) {
     if (!(await this.dialog.confirm({ title: '删除帖子', message: '确定删除这条帖子吗？', confirmText: '删除', tone: 'danger' }))) return;
     this.admin.deletePost(id).subscribe((res) => { this.toast.success(res.message); this.load(); });
+  }
+
+  togglePostFlag(post: any, key: 'isPinned' | 'isFeatured') {
+    this.admin.moderatePost(post.id, { [key]: !post[key] }).subscribe((res) => {
+      this.toast.success(res.message);
+      post.isPinned = res.data.isPinned;
+      post.isFeatured = res.data.isFeatured;
+      post.status = res.data.status;
+    });
+  }
+
+  togglePostStatus(post: any) {
+    const nextStatus = post.status === 'solved' ? 'open' : 'solved';
+    this.admin.moderatePost(post.id, { status: nextStatus }).subscribe((res) => {
+      this.toast.success(res.message);
+      post.isPinned = res.data.isPinned;
+      post.isFeatured = res.data.isFeatured;
+      post.status = res.data.status;
+    });
   }
 
   async deleteComment(id: number) {

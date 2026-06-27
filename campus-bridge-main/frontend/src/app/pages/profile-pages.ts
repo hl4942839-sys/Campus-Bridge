@@ -7,7 +7,7 @@ import { AuthService } from '../core/auth.service';
 import { DialogService } from '../core/dialog.service';
 import { ToastService } from '../core/toast.service';
 import { Activity, ActivityComment, CourseReview, Post, User } from '../models';
-import { ProfileService } from '../services/profile.service';
+import { FavoriteItem, ProfileService } from '../services/profile.service';
 import { ApiService } from '../core/api.service';
 import { RichTextPipe } from '../shared/rich-text.pipe';
 import { DateOnlyPipe, ScoreTextPipe, TimeAgoPipe } from '../shared/pipes';
@@ -26,6 +26,13 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
             <div class="profile-copy">
               <div class="profile-title-row"><h1>{{ user.nickname }}</h1><cb-level [user]="user" /></div>
               <p>@{{ user.username }} · {{ user.bio || '这个同学还没有写签名。' }}</p>
+              <div class="campus-identity-line">
+                <span><i class="bi bi-building"></i> {{ user.campusDepartment || '学院未填写' }}</span>
+                <span class="campus-identity-grade"><i class="bi bi-calendar3"></i> {{ user.grade || '年级未填写' }}</span>
+                @if (friendState === 'self') {
+                  <span [class.verified]="user.identityVerified"><i class="bi" [class.bi-patch-check-fill]="user.identityVerified" [class.bi-patch-question]="!user.identityVerified"></i> {{ user.identityVerified ? '资料已完善' : '待完善资料' }}</span>
+                }
+              </div>
             </div>
             <div class="profile-summary-row">
               <div class="exp-line"><div class="progress" aria-label="经验进度"><div class="progress-bar" [style.width.%]="level?.progress || user.level.progress"></div></div><span>{{ user.experience }} 经验</span></div>
@@ -55,17 +62,21 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
                   </div>
                 </details>
                 <div><strong>{{ receivedLikes }}</strong><span>近期获赞</span></div>
+                <button class="profile-badge-button" type="button" (click)="openFavorites()" [attr.aria-label]="'查看' + user.nickname + '的个人收藏'">
+                  <img [src]="user.footballBadgeUrl" [alt]="user.nickname + '的队标收藏入口'" loading="lazy">
+                </button>
                 <div><strong>{{ user.createdAt | dateOnly }}</strong><span>加入时间</span></div>
               </section>
             </div>
-            <div class="profile-actions">
-              @if (friendState === 'self') { <a class="btn btn-primary" routerLink="/profiles/me/edit"><i class="bi bi-gear"></i> 个人设置</a> }
-              @else if (friendState === 'friends') { <a class="btn btn-primary" [routerLink]="['/chat', user.id]"><i class="bi bi-chat-dots"></i> 发消息</a> }
-              @else if (friendState === 'pending_sent') { <button class="btn btn-outline-secondary" type="button" disabled>申请已发送</button> }
-              @else if (friendState === 'pending_received') { <a class="btn btn-primary" routerLink="/chat/requests"><i class="bi bi-person-check"></i> 处理申请</a> }
-              @else { <button class="btn btn-primary" type="button" (click)="addFriend()"><i class="bi bi-person-plus"></i> 添加好友</button> }
-              @if (friendState !== 'self') { <button class="btn btn-outline-danger" type="button" (click)="report('user', user.id)"><i class="bi bi-flag"></i> 举报用户</button> }
-            </div>
+            @if (friendState !== 'self') {
+              <div class="profile-actions">
+                @if (friendState === 'friends') { <a class="btn btn-primary" [routerLink]="['/chat', user.id]"><i class="bi bi-chat-dots"></i> 发消息</a> }
+                @else if (friendState === 'pending_sent') { <button class="btn btn-outline-secondary" type="button" disabled>申请已发送</button> }
+                @else if (friendState === 'pending_received') { <a class="btn btn-primary" routerLink="/chat/requests"><i class="bi bi-person-check"></i> 处理申请</a> }
+                @else { <button class="btn btn-primary" type="button" (click)="addFriend()"><i class="bi bi-person-plus"></i> 添加好友</button> }
+                <button class="btn btn-outline-danger" type="button" (click)="report('user', user.id)"><i class="bi bi-flag"></i> 举报用户</button>
+              </div>
+            }
           </div>
         </section>
         <section class="activity-section">
@@ -118,6 +129,37 @@ import { AvatarComponent, EmojiDrawerComponent, LevelBadgeComponent, LoadingComp
             <cb-pagination [page]="activitiesPage" [pageSize]="activitiesPageSize" [total]="activities.length" (pageChange)="activitiesPage = $event" />
           } @else { <div class="empty-state small">还没有可见动态。</div> }
         </section>
+        @if (favoritesOpen) {
+          <div class="profile-favorites-backdrop" role="presentation" (click)="closeFavorites()">
+            <section class="profile-favorites-modal" role="dialog" aria-modal="true" aria-label="个人收藏" (click)="$event.stopPropagation()">
+              <header>
+                <div class="profile-favorites-title">
+                  @if (user) { <img [src]="user.footballBadgeUrl" [alt]="user.nickname + '的队标'"> }
+                  <div><h2>个人收藏</h2><p>{{ user.nickname }}</p></div>
+                </div>
+                <button class="icon-button" type="button" aria-label="关闭个人收藏" (click)="closeFavorites()"><i class="bi bi-x-lg"></i></button>
+              </header>
+              @if (favoritesLoading) {
+                <div class="profile-favorites-state">正在加载收藏内容...</div>
+              } @else if (favoritesError) {
+                <div class="profile-favorites-state">{{ favoritesError }}</div>
+              } @else if (favoriteItems.length) {
+                <div class="profile-favorites-list">
+                  @for (item of favoriteItems; track item.id) {
+                    <a class="profile-favorite-row" [routerLink]="item.url" (click)="closeFavorites()">
+                      <span class="profile-favorite-meta">{{ item.category }} · {{ item.createdAt | timeAgo }}</span>
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ item.summary }}</small>
+                      <em><i class="bi bi-hand-thumbs-up"></i> {{ item.likeCount }} <i class="bi bi-chat-dots"></i> {{ item.commentCount }}</em>
+                    </a>
+                  }
+                </div>
+              } @else {
+                <div class="profile-favorites-state">还没有收藏内容。</div>
+              }
+            </section>
+          </div>
+        }
       </div>
     } @else if (errorMessage) { <div class="page-shell"><cb-page-error [message]="errorMessage" (retry)="load()" /></div> } @else { <div class="page-shell"><cb-loading text="正在加载个人主页" label="个人主页加载中" /></div> }
   `,
@@ -142,6 +184,10 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
   activityFiles: File[] = [];
   activityPreviews: string[] = [];
   activityReplyTarget: ActivityComment | null = null;
+  favoritesOpen = false;
+  favoritesLoading = false;
+  favoritesError = '';
+  favoriteItems: FavoriteItem[] = [];
   activitiesPage = 1;
   readonly activitiesPageSize = 8;
   readonly activityForm = this.fb.nonNullable.group({ content: ['', [Validators.required, Validators.maxLength(1000)]], visibility: ['public'] });
@@ -162,6 +208,28 @@ export class ProfileDetailPage implements OnInit, OnDestroy {
     group?.querySelectorAll<HTMLDetailsElement>('.profile-stat-detail[open]').forEach((item) => {
       if (item !== current) item.open = false;
     });
+  }
+
+  openFavorites() {
+    if (!this.user || this.favoritesLoading) return;
+    this.favoritesOpen = true;
+    this.favoritesLoading = true;
+    this.favoritesError = '';
+    this.favoriteItems = [];
+    this.profiles.favorites(this.user.id).pipe(
+      catchError((error) => {
+        this.favoritesError = error?.error?.message || '收藏内容加载失败，请稍后重试。';
+        return EMPTY;
+      }),
+      finalize(() => (this.favoritesLoading = false)),
+    ).subscribe((data) => {
+      this.favoriteItems = data.items || [];
+    });
+  }
+
+  closeFavorites() {
+    this.favoritesOpen = false;
+    this.favoritesError = '';
   }
 
   ngOnInit() {
@@ -322,12 +390,12 @@ function pageSlice<T>(items: T[], page: number, pageSize: number) {
       <div class="page-shell narrow">
         <header class="tool-header profile-settings-header"><div><h1>个人设置</h1><p>资料、头像、主页封面、动态权限和账号安全都在这里处理。</p></div><a class="btn btn-outline-secondary" [routerLink]="['/profiles', user.id]"><i class="bi bi-arrow-left"></i> 返回主页</a></header>
         <div class="settings-stack">
-          <form class="form-surface" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate><div class="settings-section-head"><h2>基本资料</h2><span>帖子、评价和聊天里都会显示</span></div><div class="mb-3"><label class="form-label" for="nickname">昵称</label><div class="input-shell"><i class="bi bi-person"></i><input id="nickname" class="form-control" formControlName="nickname"></div></div><div class="mb-3"><label class="form-label" for="bio">个性签名</label><textarea id="bio" class="form-control" rows="4" formControlName="bio"></textarea></div><div class="mb-3"><label class="form-label" for="defaultVisibility">默认动态权限</label><select id="defaultVisibility" class="form-select" formControlName="defaultActivityVisibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select><div class="form-help">发布动态时会默认使用这个可见范围，也可以单条修改。</div></div><button class="btn btn-primary" type="submit">保存资料</button></form>
+          <form class="form-surface" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate><div class="settings-section-head"><h2>基本资料</h2><span>帖子、评价和聊天里都会显示</span></div><div class="mb-3"><label class="form-label" for="nickname">昵称</label><div class="input-shell"><i class="bi bi-person"></i><input id="nickname" class="form-control" formControlName="nickname"></div></div><div class="settings-grid inner profile-campus-grid"><div class="mb-3"><label class="form-label" for="campusDepartment">学院</label><div class="input-shell"><i class="bi bi-building"></i><select id="campusDepartment" class="form-select" formControlName="campusDepartment"><option value="">请选择学院</option>@for (department of departmentOptions; track department) { <option [value]="department">{{ department }}</option> }</select></div></div><div class="mb-3 profile-grade-field"><label class="form-label" for="grade">年级</label><div class="input-shell"><i class="bi bi-calendar3"></i><select id="grade" class="form-select" formControlName="grade"><option value="">请选择年级</option>@for (grade of gradeOptions; track grade) { <option [value]="grade">{{ grade }}</option> }</select></div></div></div><div class="mb-3"><label class="form-label" for="bio">个性签名</label><textarea id="bio" class="form-control" rows="4" formControlName="bio"></textarea></div><div class="settings-grid inner profile-privacy-grid"><div class="mb-3"><label class="form-label" for="defaultVisibility">默认动态权限</label><select id="defaultVisibility" class="form-select" formControlName="defaultActivityVisibility"><option value="public">所有人可见</option><option value="friends">仅好友可见</option><option value="private">仅自己可见</option></select><div class="form-help">发布动态时默认使用，也可以单条修改。</div></div><div class="mb-3"><label class="form-label" for="favoritesVisibility">收藏内容权限</label><select id="favoritesVisibility" class="form-select" formControlName="favoritesVisibility"><option value="public">其他用户可见</option><option value="private">仅自己可见</option></select><div class="form-help">关闭后别人点击队标会看到访问权限提示。</div></div></div><button class="btn btn-primary" type="submit">保存资料</button></form>
           <div class="settings-grid">
             <form class="form-surface" (submit)="$event.preventDefault(); uploadAvatar()" enctype="multipart/form-data" novalidate><div class="settings-section-head"><h2>头像</h2><span>注册时使用默认头像</span></div><div class="current-avatar"><cb-avatar [user]="user" size="xl" /></div><label class="form-label" for="avatar">头像</label><input id="avatar" class="form-control" type="file" accept="image/*" (change)="onAvatarFile($event)"><div class="form-help">支持 jpg、png、gif、webp，最大 2MB。</div><div id="avatarPreview" class="upload-preview compact">@if (avatarPreview) { <img [src]="avatarPreview" alt="头像预览"> }</div><button class="btn btn-outline-primary mt-3" type="submit">上传头像</button></form>
             <form class="form-surface" (submit)="$event.preventDefault(); uploadCover()" enctype="multipart/form-data" novalidate><div class="settings-section-head"><h2>主页封面</h2><span>显示在个人主页顶部</span></div><div class="cover-preview" [style.background-image]="'url(' + user.coverImage + ')'"></div><label class="form-label" for="cover">主页封面</label><input id="cover" class="form-control" type="file" accept="image/*" (change)="onCoverFile($event)"><div class="form-help">建议使用横向图片，最大 5MB。</div><div id="coverPreview" class="upload-preview compact">@if (coverPreview) { <img [src]="coverPreview" alt="封面预览"> }</div><button class="btn btn-outline-primary mt-3" type="submit">上传封面</button></form>
           </div>
-          <form class="form-surface" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate><div class="settings-section-head"><h2>修改密码</h2><span>修改成功后请使用新密码登录</span></div><div class="settings-grid inner"><div class="mb-3"><label class="form-label" for="oldPassword">旧密码</label><div class="input-shell"><i class="bi bi-lock"></i><input id="oldPassword" class="form-control" type="password" formControlName="oldPassword"></div></div><div class="mb-3"><label class="form-label" for="newPassword">新密码</label><div class="input-shell"><i class="bi bi-shield-lock"></i><input id="newPassword" class="form-control" type="password" formControlName="newPassword"></div></div><div class="mb-3"><label class="form-label" for="confirmPassword">确认新密码</label><div class="input-shell"><i class="bi bi-check2-square"></i><input id="confirmPassword" class="form-control" type="password" formControlName="confirmPassword"></div></div></div><button class="btn btn-outline-primary" type="submit">修改密码</button></form>
+          <form class="form-surface" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate><div class="settings-section-head"><h2>修改密码</h2><span>需要先通过邮箱验证码验证</span></div><div class="form-help mb-3">当前验证邮箱：{{ user.email || '未绑定邮箱' }}</div><div class="settings-grid inner"><div class="mb-3"><label class="form-label" for="oldPassword">旧密码</label><div class="input-shell"><i class="bi bi-lock"></i><input id="oldPassword" class="form-control" type="password" formControlName="oldPassword"></div></div><div class="mb-3"><label class="form-label" for="newPassword">新密码</label><div class="input-shell"><i class="bi bi-shield-lock"></i><input id="newPassword" class="form-control" type="password" formControlName="newPassword"></div></div><div class="mb-3"><label class="form-label" for="confirmPassword">确认新密码</label><div class="input-shell"><i class="bi bi-check2-square"></i><input id="confirmPassword" class="form-control" type="password" formControlName="confirmPassword"></div></div></div><div class="settings-code-row"><div class="mb-0"><label class="form-label" for="passwordEmailCode">邮箱验证码</label><div class="input-shell"><i class="bi bi-shield-check"></i><input id="passwordEmailCode" class="form-control" inputmode="numeric" autocomplete="one-time-code" formControlName="emailCode"></div></div><button class="btn btn-outline-secondary" type="button" [disabled]="passwordCodeSending" (click)="sendPasswordCode()"><i class="bi bi-envelope"></i> {{ passwordCodeSending ? '发送中' : '发送验证码' }}</button></div><button class="btn btn-outline-primary mt-3" type="submit">修改密码</button></form>
           <section class="form-surface danger-zone"><div class="settings-section-head"><h2>注销账号</h2><span>普通用户需管理员审核，管理员不能注销</span></div>@if (user.isAdmin) { <div class="empty-state small">管理员账号不能提交注销申请。</div> } @else if (user.deactivationRequested) { <div class="empty-state small">注销申请已提交，管理员审核后会通知你。</div> } @else { <form [formGroup]="deactivationForm" (ngSubmit)="requestDeactivation()" novalidate><label class="form-label" for="deactivationReason">注销原因</label><textarea id="deactivationReason" class="form-control" rows="4" placeholder="请说明注销原因" formControlName="reason"></textarea><div class="form-help">审核通过后账号会停用，公开内容会保留归档。</div><button class="btn btn-outline-danger mt-3" type="submit">提交注销申请</button></form> }</section>
         </div>
       </div>
@@ -353,8 +421,11 @@ export class ProfileEditPage implements OnInit, OnDestroy {
   avatarPreview: string | null = null;
   coverPreview: string | null = null;
   errorMessage = '';
-  readonly profileForm = this.fb.nonNullable.group({ nickname: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(40)]], bio: ['', Validators.maxLength(180)], defaultActivityVisibility: ['public'] });
-  readonly passwordForm = this.fb.nonNullable.group({ oldPassword: ['', Validators.required], newPassword: ['', [Validators.required, Validators.minLength(6)]], confirmPassword: ['', Validators.required] });
+  passwordCodeSending = false;
+  readonly departmentOptions = ['计算机学院', '软件学院', '人工智能学院', '电子信息学院', '数学与统计学院', '经济管理学院', '外国语学院', '机械工程学院', '材料科学与工程学院', '艺术设计学院', '马克思主义学院', '体育学院', '心理健康教育中心', '创新创业学院'];
+  readonly gradeOptions = ['2022级', '2023级', '2024级', '2025级', '2026级'];
+  readonly profileForm = this.fb.nonNullable.group({ nickname: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(40)]], campusDepartment: ['', Validators.maxLength(80)], grade: ['', Validators.maxLength(30)], bio: ['', Validators.maxLength(180)], defaultActivityVisibility: ['public'], favoritesVisibility: ['public'] });
+  readonly passwordForm = this.fb.nonNullable.group({ oldPassword: ['', Validators.required], newPassword: ['', [Validators.required, Validators.minLength(6)]], confirmPassword: ['', Validators.required], emailCode: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]] });
   readonly deactivationForm = this.fb.nonNullable.group({ reason: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(300)]] });
 
   ngOnInit() {
@@ -378,7 +449,7 @@ export class ProfileEditPage implements OnInit, OnDestroy {
       }),
     ).subscribe((data) => {
       this.user = data.user;
-      this.profileForm.patchValue({ nickname: data.user.nickname, bio: data.user.bio || '', defaultActivityVisibility: data.user.defaultActivityVisibility || 'public' });
+      this.profileForm.patchValue({ nickname: data.user.nickname, campusDepartment: data.user.campusDepartment || '', grade: data.user.grade || '', bio: data.user.bio || '', defaultActivityVisibility: data.user.defaultActivityVisibility || 'public', favoritesVisibility: data.user.favoritesVisibility || 'public' });
     });
   }
 
@@ -484,6 +555,15 @@ export class ProfileEditPage implements OnInit, OnDestroy {
       this.toast.success(response.message);
       this.passwordForm.reset();
     });
+  }
+
+  sendPasswordCode() {
+    if (this.passwordCodeSending) return;
+    this.passwordCodeSending = true;
+    this.profiles
+      .sendPasswordCode()
+      .pipe(finalize(() => (this.passwordCodeSending = false)))
+      .subscribe((response) => this.toast.success(response.message));
   }
 
   requestDeactivation() {

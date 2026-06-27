@@ -33,16 +33,14 @@ def _verify_image(file: FileStorage) -> None:
         file.stream.seek(pos)
 
 
-def save_upload(file: FileStorage, subdir: str, max_size: int) -> str | None:
-    if not file or not file.filename:
-        return None
-    suffix = Path(secure_filename(file.filename)).suffix.lower()
-    if suffix not in current_app.config["UPLOAD_EXTENSIONS"]:
-        raise UploadError("只支持 jpg、jpeg、png、gif、webp 图片。")
-    if _file_size(file) > max_size:
-        raise UploadError("图片大小超过限制。")
-    _verify_image(file)
+def _upload_suffix(file: FileStorage) -> str:
+    original_suffix = Path(file.filename or "").suffix.lower()
+    if original_suffix:
+        return original_suffix
+    return Path(secure_filename(file.filename or "")).suffix.lower()
 
+
+def _save_file(file: FileStorage, subdir: str, suffix: str) -> str:
     upload_root = Path(current_app.static_folder) / "uploads" / subdir
     upload_root.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4().hex}{suffix}"
@@ -51,6 +49,32 @@ def save_upload(file: FileStorage, subdir: str, max_size: int) -> str | None:
     file.save(destination)
     _mirror_to_frontend_public(destination, subdir, filename)
     return f"uploads/{subdir}/{filename}"
+
+
+def save_upload(file: FileStorage, subdir: str, max_size: int) -> str | None:
+    if not file or not file.filename:
+        return None
+    suffix = _upload_suffix(file)
+    if suffix not in current_app.config["UPLOAD_EXTENSIONS"]:
+        raise UploadError("只支持 jpg、jpeg、png、gif、webp 图片。")
+    if _file_size(file) > max_size:
+        raise UploadError("图片大小超过限制。")
+    _verify_image(file)
+
+    return _save_file(file, subdir, suffix)
+
+
+def save_chat_attachment(file: FileStorage, subdir: str, max_size: int) -> str | None:
+    if not file or not file.filename:
+        return None
+    suffix = _upload_suffix(file)
+    if suffix not in current_app.config["CHAT_ATTACHMENT_EXTENSIONS"]:
+        raise UploadError("只支持图片、Word、Excel、PDF 和 Markdown 文件。")
+    if _file_size(file) > max_size:
+        raise UploadError("文件大小超过限制。")
+    if suffix in current_app.config["UPLOAD_EXTENSIONS"]:
+        _verify_image(file)
+    return _save_file(file, subdir, suffix)
 
 
 def save_multiple(files: list[FileStorage], subdir: str, limit: int, max_size: int) -> list[str]:

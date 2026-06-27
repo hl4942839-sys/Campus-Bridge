@@ -1,5 +1,9 @@
 # Asset Credits
 
+## 2026-06 UEFA Champions League badge assets
+
+The profile collection badges use the 36 clubs from the 2025-26 UEFA Champions League league phase. Badge images were downloaded from each club's Wikipedia/Wikimedia image metadata and stored locally under `app/static/assets/badges/ucl/` and `frontend/public/static/assets/badges/ucl/`. Per-club source pages, image URLs, hashes, and file sizes are recorded in `app/static/assets/badges/ucl/badges.json`.
+
 ## 2026-06 auth motion refresh assets
 
 The authentication redesign uses local auth-specific copies of previously sourced real campus photos. Files are mirrored under `app/static/assets/photos/auth/` and `frontend/public/static/assets/photos/auth/`.

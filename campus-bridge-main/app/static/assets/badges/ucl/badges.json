@@ -1,0 +1,362 @@
+[
+  {
+    "key": "paris-saint-germain",
+    "name": "Paris Saint-Germain",
+    "pot": 1,
+    "file": "paris-saint-germain.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Paris_Saint-Germain_FC",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/a/a7/Paris_Saint-Germain_F.C..svg/320px-Paris_Saint-Germain_F.C..svg.png",
+    "sha1": "c48804a5a1325b9ce4b33e7f7ecb87f4bdfbf7ee",
+    "bytes": 192227
+  },
+  {
+    "key": "real-madrid",
+    "name": "Real Madrid",
+    "pot": 1,
+    "file": "real-madrid.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Real_Madrid_CF",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/5/56/Real_Madrid_CF.svg/320px-Real_Madrid_CF.svg.png",
+    "sha1": "57c462c9e79efe50f557e88fe890541a0f7decac",
+    "bytes": 288382
+  },
+  {
+    "key": "manchester-city",
+    "name": "Manchester City",
+    "pot": 1,
+    "file": "manchester-city.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Manchester_City_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/e/eb/Manchester_City_FC_badge.svg/320px-Manchester_City_FC_badge.svg.png",
+    "sha1": "3b79cff31c5d2abdbe98832428d3f107be619db3",
+    "bytes": 280546
+  },
+  {
+    "key": "bayern-munich",
+    "name": "Bayern Munich",
+    "pot": 1,
+    "file": "bayern-munich.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/FC_Bayern_Munich",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/FC_Bayern_M%C3%BCnchen_logo_%282024%29.svg/320px-FC_Bayern_M%C3%BCnchen_logo_%282024%29.svg.png",
+    "sha1": "c9d1a1387631a4c4a2a1b2a341d6832fb8b2be9a",
+    "bytes": 203086
+  },
+  {
+    "key": "liverpool",
+    "name": "Liverpool",
+    "pot": 1,
+    "file": "liverpool.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Liverpool_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/0/0c/Liverpool_FC.svg/320px-Liverpool_FC.svg.png",
+    "sha1": "a4b6b22fe03cbfc6bcf4a8705c6f065a385e6821",
+    "bytes": 348408
+  },
+  {
+    "key": "inter-milan",
+    "name": "Inter Milan",
+    "pot": 1,
+    "file": "inter-milan.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Inter_Milan",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/FC_Internazionale_Milano_2021.svg/320px-FC_Internazionale_Milano_2021.svg.png",
+    "sha1": "328c43b172017d4e0e1f46dcd6d92fa4ebd19a1b",
+    "bytes": 92255
+  },
+  {
+    "key": "chelsea",
+    "name": "Chelsea",
+    "pot": 1,
+    "file": "chelsea.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Chelsea_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/c/c3/NewChelseaBadge2026.png",
+    "sha1": "db4faf000886bede5294af46eb8a65ac7027b01f",
+    "bytes": 1133257
+  },
+  {
+    "key": "borussia-dortmund",
+    "name": "Borussia Dortmund",
+    "pot": 1,
+    "file": "borussia-dortmund.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Borussia_Dortmund",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Borussia_Dortmund_logo.svg/320px-Borussia_Dortmund_logo.svg.png",
+    "sha1": "499e1ca94c18776a26a1ff3989b09a32d62d3d27",
+    "bytes": 99628
+  },
+  {
+    "key": "barcelona",
+    "name": "Barcelona",
+    "pot": 1,
+    "file": "barcelona.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/FC_Barcelona",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/4/47/FC_Barcelona_%28crest%29.svg/320px-FC_Barcelona_%28crest%29.svg.png",
+    "sha1": "cf239174bba3831d57f5e520466b80a84b48372a",
+    "bytes": 126759
+  },
+  {
+    "key": "arsenal",
+    "name": "Arsenal",
+    "pot": 2,
+    "file": "arsenal.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Arsenal_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/5/53/Arsenal_FC.svg/320px-Arsenal_FC.svg.png",
+    "sha1": "a20bcce6e2d01c9d963fdb22461d971cee798c21",
+    "bytes": 228634
+  },
+  {
+    "key": "bayer-leverkusen",
+    "name": "Bayer Leverkusen",
+    "pot": 2,
+    "file": "bayer-leverkusen.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Bayer_04_Leverkusen",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/5/59/Bayer_04_Leverkusen_logo.svg/320px-Bayer_04_Leverkusen_logo.svg.png",
+    "sha1": "8beb327c747ea4ade1559e26b55ee125018fd44b",
+    "bytes": 228765
+  },
+  {
+    "key": "atl-tico-madrid",
+    "name": "Atlético Madrid",
+    "pot": 2,
+    "file": "atl-tico-madrid.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Atl%C3%A9tico_Madrid",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/f/f9/Atletico_Madrid_Logo_2024.svg/320px-Atletico_Madrid_Logo_2024.svg.png",
+    "sha1": "4c8664df9ffb417d4a01a3394d1f8c020f344432",
+    "bytes": 71823
+  },
+  {
+    "key": "benfica",
+    "name": "Benfica",
+    "pot": 2,
+    "file": "benfica.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/S.L._Benfica",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/a/a2/SL_Benfica_logo.svg/320px-SL_Benfica_logo.svg.png",
+    "sha1": "a5150e34e0cf16b167835f55df8c7aa1ba86f561",
+    "bytes": 346583
+  },
+  {
+    "key": "atalanta",
+    "name": "Atalanta",
+    "pot": 2,
+    "file": "atalanta.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Atalanta_BC",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/f/f2/Atalanta_BC_new_logo.svg/320px-Atalanta_BC_new_logo.svg.png",
+    "sha1": "879b5a881b31a02b2e024d90cf445b99489e54fa",
+    "bytes": 154085
+  },
+  {
+    "key": "villarreal",
+    "name": "Villarreal",
+    "pot": 2,
+    "file": "villarreal.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Villarreal_CF",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/b/b9/Villarreal_CF_logo-en.svg/320px-Villarreal_CF_logo-en.svg.png",
+    "sha1": "44bbe73c212de4124b944148c1f6525d63029e84",
+    "bytes": 254228
+  },
+  {
+    "key": "juventus",
+    "name": "Juventus",
+    "pot": 2,
+    "file": "juventus.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Juventus_FC",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Juventus_FC_-_logo_black_%28Italy%2C_2020%29.svg/320px-Juventus_FC_-_logo_black_%28Italy%2C_2020%29.svg.png",
+    "sha1": "a02a6bc29a802ae6897c8975b58dc25c1c111f1b",
+    "bytes": 18612
+  },
+  {
+    "key": "eintracht-frankfurt",
+    "name": "Eintracht Frankfurt",
+    "pot": 2,
+    "file": "eintracht-frankfurt.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Eintracht_Frankfurt",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/7/7e/Eintracht_Frankfurt_crest.svg/320px-Eintracht_Frankfurt_crest.svg.png",
+    "sha1": "1213869fdf7c76375c2a2b5c2e404c7b3e00a74a",
+    "bytes": 178015
+  },
+  {
+    "key": "club-brugge",
+    "name": "Club Brugge",
+    "pot": 2,
+    "file": "club-brugge.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Club_Brugge_KV",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/d/d0/Club_Brugge_KV_logo.svg/320px-Club_Brugge_KV_logo.svg.png",
+    "sha1": "bc80fa655127d82e41b3fe77783cba06c87bc66f",
+    "bytes": 180726
+  },
+  {
+    "key": "tottenham-hotspur",
+    "name": "Tottenham Hotspur",
+    "pot": 3,
+    "file": "tottenham-hotspur.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Tottenham_Hotspur_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/b/b4/Tottenham_Hotspur.svg/320px-Tottenham_Hotspur.svg.png",
+    "sha1": "2be8c998f1ebe4df5194ab8c35bb97a501d6a9d6",
+    "bytes": 143235
+  },
+  {
+    "key": "psv-eindhoven",
+    "name": "PSV Eindhoven",
+    "pot": 3,
+    "file": "psv-eindhoven.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/PSV_Eindhoven",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/0/05/PSV_Eindhoven.svg/320px-PSV_Eindhoven.svg.png",
+    "sha1": "91963a117dcea0e0f7870015c16036e7e30a7535",
+    "bytes": 189781
+  },
+  {
+    "key": "ajax",
+    "name": "Ajax",
+    "pot": 3,
+    "file": "ajax.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/AFC_Ajax",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Logo_AFC_Ajax_%281928-1991%2C_2025-%29.png",
+    "sha1": "09c0e3ca9a66e9806f9343d0e8e5d14bdd20bc0f",
+    "bytes": 211837
+  },
+  {
+    "key": "napoli",
+    "name": "Napoli",
+    "pot": 3,
+    "file": "napoli.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/SSC_Napoli",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/SSC_Napoli_2024_%28deep_blue_navy%29.svg/320px-SSC_Napoli_2024_%28deep_blue_navy%29.svg.png",
+    "sha1": "59b42a20ee76e235d676bec3569ccde09cb9ec45",
+    "bytes": 87463
+  },
+  {
+    "key": "sporting-cp",
+    "name": "Sporting CP",
+    "pot": 3,
+    "file": "sporting-cp.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Sporting_CP",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/9/95/Sporting_CP_crest.svg/320px-Sporting_CP_crest.svg.png",
+    "sha1": "5159986de88c7a24b551d5180cbf7b8133885031",
+    "bytes": 156908
+  },
+  {
+    "key": "olympiacos",
+    "name": "Olympiacos",
+    "pot": 3,
+    "file": "olympiacos.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Olympiacos_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/a/a2/Olympiacos_FC_crest.svg/320px-Olympiacos_FC_crest.svg.png",
+    "sha1": "89b8dcdf0b90e5d23b349ddec05dac8ca1a42e4d",
+    "bytes": 252671
+  },
+  {
+    "key": "slavia-prague",
+    "name": "Slavia Prague",
+    "pot": 3,
+    "file": "slavia-prague.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/SK_Slavia_Prague",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/SK_Slavia_Praha_full_logo.svg/320px-SK_Slavia_Praha_full_logo.svg.png",
+    "sha1": "99aceff918fb350c925e6895b68d7795df67de77",
+    "bytes": 55569
+  },
+  {
+    "key": "bod-glimt",
+    "name": "Bodø/Glimt",
+    "pot": 3,
+    "file": "bod-glimt.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/FK_Bod%C3%B8/Glimt",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/8/8d/FK_Bodo_Glimt_logo.svg/320px-FK_Bodo_Glimt_logo.svg.png",
+    "sha1": "3a30a6908ef2206c79516c913cb4d8b7b54bb5e9",
+    "bytes": 125976
+  },
+  {
+    "key": "marseille",
+    "name": "Marseille",
+    "pot": 3,
+    "file": "marseille.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Olympique_de_Marseille",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Olympique_de_Marseille_2026_logo.svg/320px-Olympique_de_Marseille_2026_logo.svg.png",
+    "sha1": "46218aec19e3dd61fcfb01f4c696739031db96dd",
+    "bytes": 122511
+  },
+  {
+    "key": "copenhagen",
+    "name": "Copenhagen",
+    "pot": 4,
+    "file": "copenhagen.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/F.C._Copenhagen",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/2/26/FC_Copenhagen_logo.svg/320px-FC_Copenhagen_logo.svg.png",
+    "sha1": "4c67007ab20088a48085ae3dfd56278a5b472dd5",
+    "bytes": 136944
+  },
+  {
+    "key": "monaco",
+    "name": "Monaco",
+    "pot": 4,
+    "file": "monaco.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/AS_Monaco_FC",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/c/cf/LogoASMonacoFC2021.svg/320px-LogoASMonacoFC2021.svg.png",
+    "sha1": "d01ebbb5332ac506e036ea66fe3cbbfc2c7b4b2b",
+    "bytes": 131256
+  },
+  {
+    "key": "galatasaray",
+    "name": "Galatasaray",
+    "pot": 4,
+    "file": "galatasaray.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Galatasaray_S.K._(football)",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Galatasaray_S.K._Logo_2026_5-stars.svg/320px-Galatasaray_S.K._Logo_2026_5-stars.svg.png",
+    "sha1": "c1d0eac3d671b81e1f797f9ec58c55a3c7b1b7d8",
+    "bytes": 97627
+  },
+  {
+    "key": "union-saint-gilloise",
+    "name": "Union Saint-Gilloise",
+    "pot": 4,
+    "file": "union-saint-gilloise.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Royale_Union_Saint-Gilloise",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/1/11/Royale_Union_Saint-Gilloise_logo.svg/320px-Royale_Union_Saint-Gilloise_logo.svg.png",
+    "sha1": "217c4ce4026e6b41ed33de421b7ba448eae4bc52",
+    "bytes": 191075
+  },
+  {
+    "key": "qaraba",
+    "name": "Qarabağ",
+    "pot": 4,
+    "file": "qaraba.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Qaraba%C4%9F_FK",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/f/fe/Qaraba%C4%9F_FK_logo.svg/320px-Qaraba%C4%9F_FK_logo.svg.png",
+    "sha1": "18759585dc3e53c76059691a6fc41da605cf7cb3",
+    "bytes": 185924
+  },
+  {
+    "key": "athletic-bilbao",
+    "name": "Athletic Bilbao",
+    "pot": 4,
+    "file": "athletic-bilbao.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Athletic_Bilbao",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/9/98/Club_Athletic_Bilbao_logo.svg/320px-Club_Athletic_Bilbao_logo.svg.png",
+    "sha1": "1a21ed1c4daf1bb572aecb70b4d518175e18ac24",
+    "bytes": 156623
+  },
+  {
+    "key": "newcastle-united",
+    "name": "Newcastle United",
+    "pot": 4,
+    "file": "newcastle-united.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Newcastle_United_F.C.",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/5/56/Newcastle_United_Logo.svg/320px-Newcastle_United_Logo.svg.png",
+    "sha1": "98fcd5e0ae33f2154a6181d5b33b82b53d5d02da",
+    "bytes": 393289
+  },
+  {
+    "key": "pafos",
+    "name": "Pafos",
+    "pot": 4,
+    "file": "pafos.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/Pafos_FC",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/en/thumb/9/9b/Pafos_FC_crest.svg/320px-Pafos_FC_crest.svg.png",
+    "sha1": "f0f4b19747c393101cb2fb1d4e97fe6aeb992587",
+    "bytes": 120564
+  },
+  {
+    "key": "kairat",
+    "name": "Kairat",
+    "pot": 4,
+    "file": "kairat.png",
+    "sourcePage": "https://en.wikipedia.org/wiki/FC_Kairat",
+    "sourceImage": "https://upload.wikimedia.org/wikipedia/commons/1/1b/FCKairat_logo.png",
+    "sha1": "08d1cf20d0dcfa1d155da685caee16298d9fb4a5",
+    "bytes": 545599
+  }
+]

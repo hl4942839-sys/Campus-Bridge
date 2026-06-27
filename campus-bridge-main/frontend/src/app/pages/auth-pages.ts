@@ -362,10 +362,7 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
             <span>{{ visual.eyebrow }}</span>
             <h2>{{ visual.panelTitle }}</h2>
           </div>
-          <div class="bridge-auth-mode-switch" role="tablist" aria-label="登录和注册切换">
-            <a class="is-active" href="/login" aria-current="page" (click)="$event.preventDefault()">登录</a>
-            <a href="/register" (click)="goToMode($event, 'register')">注册</a>
-          </div>
+          <button class="bridge-auth-create-link" type="button" (click)="openRegisterModal()">创建新账号</button>
         </header>
 
         <form class="bridge-auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -388,6 +385,7 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
               <input id="remember" type="checkbox" formControlName="remember">
               <span>保持登录</span>
             </label>
+            <button class="bridge-auth-text-button" type="button" (click)="openResetModal()">忘记密码</button>
           </div>
 
           <button class="bridge-auth-submit" type="submit" [disabled]="saving">
@@ -396,6 +394,106 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
           </button>
         </form>
       </section>
+
+      @if (registerModalOpen) {
+        <div class="bridge-auth-modal" role="presentation" (click)="closeRegisterModal()">
+          <section class="bridge-auth-dialog" role="dialog" aria-modal="true" aria-labelledby="registerDialogTitle" (click)="$event.stopPropagation()">
+            <header class="bridge-auth-dialog-head">
+              <div><span>Create Campus ID</span><h2 id="registerDialogTitle">创建新账号</h2></div>
+              <button class="icon-button" type="button" aria-label="关闭注册弹窗" (click)="closeRegisterModal()"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <form class="bridge-auth-form bridge-auth-dialog-form" [formGroup]="registerForm" (ngSubmit)="submitRegister()" novalidate>
+              <label class="bridge-auth-field" for="modalRegisterUsername">
+                <span class="bridge-auth-field-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                <span class="bridge-auth-label">用户名</span>
+                <input id="modalRegisterUsername" autocomplete="username" formControlName="username" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+              </label>
+              @if (registerSubmitted && registerForm.controls.username.invalid) { <div class="form-error bridge-auth-error">用户名长度需为 3-40 个字符，只能包含字母、数字和下划线。</div> }
+
+              <label class="bridge-auth-field" for="modalRegisterEmail">
+                <span class="bridge-auth-field-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+                <span class="bridge-auth-label">邮箱</span>
+                <input id="modalRegisterEmail" autocomplete="email" type="email" formControlName="email" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+              </label>
+              @if (registerSubmitted && registerForm.controls.email.invalid) { <div class="form-error bridge-auth-error">请输入有效邮箱。</div> }
+
+              <div class="bridge-auth-code-row">
+                <label class="bridge-auth-field" for="modalRegisterCode">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">邮箱验证码</span>
+                  <input id="modalRegisterCode" inputmode="numeric" autocomplete="one-time-code" formControlName="code" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+                <button class="bridge-auth-code-button" type="button" [disabled]="registerCodeSending" (click)="sendRegisterCode()">{{ registerCodeSending ? '发送中' : '发送验证码' }}</button>
+              </div>
+              @if (registerSubmitted && registerForm.controls.code.invalid) { <div class="form-error bridge-auth-error">请输入 6 位验证码。</div> }
+
+              <div class="bridge-auth-register-grid">
+                <label class="bridge-auth-field" for="modalRegisterPassword">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">密码</span>
+                  <input id="modalRegisterPassword" autocomplete="new-password" type="password" formControlName="password" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+                <label class="bridge-auth-field" for="modalRegisterConfirmPassword">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">确认密码</span>
+                  <input id="modalRegisterConfirmPassword" autocomplete="new-password" type="password" formControlName="confirmPassword" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+              </div>
+              @if (registerSubmitted && registerForm.controls.password.invalid) { <div class="form-error bridge-auth-error">密码至少 6 位。</div> }
+              @if (registerSubmitted && registerForm.value.password !== registerForm.value.confirmPassword) { <div class="form-error bridge-auth-error">两次输入的密码不一致。</div> }
+
+              <div class="bridge-auth-panel-note"><i class="bi bi-stars"></i><span>昵称由系统自动分配，登录后可在个人设置中修改。</span></div>
+              <button class="bridge-auth-submit" type="submit" [disabled]="registerSaving"><span>{{ registerSaving ? '创建中...' : '创建账号' }}</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+            </form>
+          </section>
+        </div>
+      }
+
+      @if (resetModalOpen) {
+        <div class="bridge-auth-modal" role="presentation" (click)="closeResetModal()">
+          <section class="bridge-auth-dialog" role="dialog" aria-modal="true" aria-labelledby="resetDialogTitle" (click)="$event.stopPropagation()">
+            <header class="bridge-auth-dialog-head">
+              <div><span>Reset Password</span><h2 id="resetDialogTitle">找回密码</h2></div>
+              <button class="icon-button" type="button" aria-label="关闭找回密码弹窗" (click)="closeResetModal()"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <form class="bridge-auth-form bridge-auth-dialog-form" [formGroup]="resetForm" (ngSubmit)="submitResetPassword()" novalidate>
+              <label class="bridge-auth-field" for="resetEmail">
+                <span class="bridge-auth-field-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+                <span class="bridge-auth-label">注册邮箱</span>
+                <input id="resetEmail" autocomplete="email" type="email" formControlName="email" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+              </label>
+              @if (resetSubmitted && resetForm.controls.email.invalid) { <div class="form-error bridge-auth-error">请输入注册时使用的邮箱。</div> }
+
+              <div class="bridge-auth-code-row">
+                <label class="bridge-auth-field" for="resetCode">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">邮箱验证码</span>
+                  <input id="resetCode" inputmode="numeric" autocomplete="one-time-code" formControlName="code" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+                <button class="bridge-auth-code-button" type="button" [disabled]="resetCodeSending" (click)="sendResetCode()">{{ resetCodeSending ? '发送中' : '发送验证码' }}</button>
+              </div>
+              @if (resetSubmitted && resetForm.controls.code.invalid) { <div class="form-error bridge-auth-error">请输入 6 位验证码。</div> }
+
+              <div class="bridge-auth-register-grid">
+                <label class="bridge-auth-field" for="resetNewPassword">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">新密码</span>
+                  <input id="resetNewPassword" autocomplete="new-password" type="password" formControlName="newPassword" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+                <label class="bridge-auth-field" for="resetConfirmPassword">
+                  <span class="bridge-auth-field-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+                  <span class="bridge-auth-label">确认新密码</span>
+                  <input id="resetConfirmPassword" autocomplete="new-password" type="password" formControlName="confirmPassword" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+                </label>
+              </div>
+              @if (resetSubmitted && resetForm.controls.newPassword.invalid) { <div class="form-error bridge-auth-error">密码至少 6 位。</div> }
+              @if (resetSubmitted && resetForm.value.newPassword !== resetForm.value.confirmPassword) { <div class="form-error bridge-auth-error">两次输入的密码不一致。</div> }
+
+              <button class="bridge-auth-submit" type="submit" [disabled]="resetSaving"><span>{{ resetSaving ? '重设中...' : '重设密码' }}</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+            </form>
+          </section>
+        </div>
+      }
     </main>
   `,
 })
@@ -407,11 +505,100 @@ export class LoginPage extends AuthMotionBase implements OnInit, AfterViewInit, 
   readonly visual = AUTH_VISUALS.login;
   submitted = false;
   saving = false;
+  registerModalOpen = false;
+  registerSubmitted = false;
+  registerSaving = false;
+  registerCodeSending = false;
+  resetModalOpen = false;
+  resetSubmitted = false;
+  resetSaving = false;
+  resetCodeSending = false;
   readonly form = this.fb.nonNullable.group({
     username: ['', Validators.required],
     password: ['', Validators.required],
     remember: [false],
   });
+  readonly registerForm = this.fb.nonNullable.group({
+    username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(40), Validators.pattern(/^[A-Za-z0-9_]+$/)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
+    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+    password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(128)]],
+    confirmPassword: ['', Validators.required],
+  });
+  readonly resetForm = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
+    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+    newPassword: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(128)]],
+    confirmPassword: ['', Validators.required],
+  });
+
+  openRegisterModal() {
+    this.registerModalOpen = true;
+  }
+
+  closeRegisterModal() {
+    if (this.registerSaving || this.registerCodeSending) return;
+    this.registerModalOpen = false;
+    this.registerSubmitted = false;
+  }
+
+  openResetModal() {
+    this.resetModalOpen = true;
+  }
+
+  closeResetModal() {
+    if (this.resetSaving || this.resetCodeSending) return;
+    this.resetModalOpen = false;
+    this.resetSubmitted = false;
+  }
+
+  sendRegisterCode() {
+    this.registerForm.controls.email.markAsTouched();
+    if (this.registerForm.controls.email.invalid || this.registerCodeSending) return;
+    this.registerCodeSending = true;
+    this.auth
+      .sendRegisterCode({ email: this.registerForm.controls.email.value })
+      .pipe(finalize(() => (this.registerCodeSending = false)))
+      .subscribe();
+  }
+
+  submitRegister() {
+    this.registerSubmitted = true;
+    if (this.registerForm.invalid || this.registerForm.value.password !== this.registerForm.value.confirmPassword || this.registerSaving) return;
+    this.registerSaving = true;
+    this.auth
+      .register(this.registerForm.getRawValue())
+      .pipe(finalize(() => (this.registerSaving = false)))
+      .subscribe(() => {
+        this.registerModalOpen = false;
+        this.registerSubmitted = false;
+        this.registerForm.reset();
+      });
+  }
+
+  sendResetCode() {
+    this.resetForm.controls.email.markAsTouched();
+    if (this.resetForm.controls.email.invalid || this.resetCodeSending) return;
+    this.resetCodeSending = true;
+    this.auth
+      .sendPasswordResetCode({ email: this.resetForm.controls.email.value })
+      .pipe(finalize(() => (this.resetCodeSending = false)))
+      .subscribe();
+  }
+
+  submitResetPassword() {
+    this.resetSubmitted = true;
+    if (this.resetForm.invalid || this.resetForm.value.newPassword !== this.resetForm.value.confirmPassword || this.resetSaving) return;
+    this.resetSaving = true;
+    this.auth
+      .resetPassword(this.resetForm.getRawValue())
+      .pipe(finalize(() => (this.resetSaving = false)))
+      .subscribe(() => {
+        this.resetModalOpen = false;
+        this.resetSubmitted = false;
+        this.resetForm.reset();
+      });
+  }
 
   submit() {
     this.submitted = true;
@@ -474,13 +661,23 @@ export class LoginPage extends AuthMotionBase implements OnInit, AfterViewInit, 
             </label>
 
             <label class="bridge-auth-field" for="nickname">
-              <span class="bridge-auth-field-icon"><i class="bi bi-chat-heart" aria-hidden="true"></i></span>
-              <span class="bridge-auth-label">昵称</span>
-              <input id="nickname" autocomplete="nickname" formControlName="nickname" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+              <span class="bridge-auth-field-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+              <span class="bridge-auth-label">邮箱</span>
+              <input id="nickname" autocomplete="email" type="email" formControlName="email" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
             </label>
           </div>
           @if (submitted && form.controls.username.invalid) { <div class="form-error bridge-auth-error">用户名长度需为 3-40 个字符。</div> }
-          @if (submitted && form.controls.nickname.invalid) { <div class="form-error bridge-auth-error">昵称长度需为 2-40 个字符。</div> }
+          @if (submitted && form.controls.email.invalid) { <div class="form-error bridge-auth-error">请输入有效邮箱。</div> }
+
+          <div class="bridge-auth-code-row">
+            <label class="bridge-auth-field" for="registerCode">
+              <span class="bridge-auth-field-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+              <span class="bridge-auth-label">邮箱验证码</span>
+              <input id="registerCode" inputmode="numeric" autocomplete="one-time-code" formControlName="code" placeholder=" " (focus)="focusAuthField($event)" (blur)="blurAuthField($event)">
+            </label>
+            <button class="bridge-auth-code-button" type="button" [disabled]="codeSending" (click)="sendCode()">{{ codeSending ? '发送中' : '发送验证码' }}</button>
+          </div>
+          @if (submitted && form.controls.code.invalid) { <div class="form-error bridge-auth-error">请输入 6 位验证码。</div> }
 
           <div class="bridge-auth-register-grid">
             <label class="bridge-auth-field" for="registerPassword">
@@ -497,6 +694,7 @@ export class LoginPage extends AuthMotionBase implements OnInit, AfterViewInit, 
           </div>
           @if (submitted && form.controls.password.invalid) { <div class="form-error bridge-auth-error">密码至少 6 位。</div> }
           @if (submitted && form.value.password !== form.value.confirmPassword) { <div class="form-error bridge-auth-error">两次输入的密码不一致。</div> }
+          <div class="bridge-auth-panel-note"><i class="bi bi-stars"></i><span>昵称由系统自动分配，登录后可在个人设置中修改。</span></div>
 
           <button class="bridge-auth-submit" type="submit" [disabled]="saving">
             <span>{{ saving ? visual.savingText : visual.submitText }}</span>
@@ -514,12 +712,24 @@ export class RegisterPage extends AuthMotionBase implements OnInit, AfterViewIni
   readonly visual = AUTH_VISUALS.register;
   submitted = false;
   saving = false;
+  codeSending = false;
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(40), Validators.pattern(/^[A-Za-z0-9_]+$/)]],
-    nickname: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(40)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
+    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
     password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(128)]],
     confirmPassword: ['', Validators.required],
   });
+
+  sendCode() {
+    this.form.controls.email.markAsTouched();
+    if (this.form.controls.email.invalid || this.codeSending) return;
+    this.codeSending = true;
+    this.auth
+      .sendRegisterCode({ email: this.form.controls.email.value })
+      .pipe(finalize(() => (this.codeSending = false)))
+      .subscribe();
+  }
 
   submit() {
     this.submitted = true;

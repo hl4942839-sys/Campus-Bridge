@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from hashlib import sha1
+from pathlib import Path
 
 from flask import url_for
 from flask_login import UserMixin
@@ -19,46 +21,91 @@ DEFAULT_COURSE_IMAGES = {
         "https://commons.wikimedia.org/wiki/File:Salesforce_Product_and_Price_Book_Data_Model.jpg",
     ),
     "高等数学 A": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Elements_of_the_Differential_and_Integral_Calculus_-_Granville_-_Revised.djvu/page1-960px-Elements_of_the_Differential_and_Integral_Calculus_-_Granville_-_Revised.djvu.jpg",
+        "assets/photos/seed/study-table.jpg",
         "https://commons.wikimedia.org/wiki/File:Elements_of_the_Differential_and_Integral_Calculus_-_Granville_-_Revised.djvu",
     ),
     "大学英语读写": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/English_textbook.jpg/960px-English_textbook.jpg",
+        "assets/photos/seed/books-table.jpg",
         "https://commons.wikimedia.org/wiki/File:English_textbook.jpg",
     ),
     "数据结构": (
-        "https://upload.wikimedia.org/wikipedia/commons/6/62/ArtOfComputerProgramming.jpg",
+        "assets/photos/seed/computer-lab.jpg",
         "https://commons.wikimedia.org/wiki/File:ArtOfComputerProgramming.jpg",
     ),
     "中国近现代史纲要": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/2/26/Four_textbooks_of_party_history_learning_and_education.jpg/960px-Four_textbooks_of_party_history_learning_and_education.jpg",
+        "assets/photos/seed/lecture-hall.jpg",
         "https://commons.wikimedia.org/wiki/File:Four_textbooks_of_party_history_learning_and_education.jpg",
     ),
     "概率论与数理统计": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/High_School_Probability_and_Statistics_Cover.jpg/960px-High_School_Probability_and_Statistics_Cover.jpg",
+        "assets/photos/seed/study-table.jpg",
         "https://commons.wikimedia.org/wiki/File:High_School_Probability_and_Statistics_Cover.jpg",
     ),
     "软件工程": (
-        "https://upload.wikimedia.org/wikipedia/commons/c/c7/Effective_software_testing.jpg",
+        "assets/photos/seed/computer-lab.jpg",
         "https://commons.wikimedia.org/wiki/File:Effective_software_testing.jpg",
     ),
     "体育 羽毛球": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/A_little_birdie_told_me%2C_let%27s_play_Badminton_-_Flickr_-_katerha.jpg/960px-A_little_birdie_told_me%2C_let%27s_play_Badminton_-_Flickr_-_katerha.jpg",
+        "assets/photos/seed/badminton.jpg",
         "https://commons.wikimedia.org/wiki/File:A_little_birdie_told_me,_let%27s_play_Badminton_-_Flickr_-_katerha.jpg",
     ),
     "创新创业基础": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/How_to_start_great_startup.jpg/960px-How_to_start_great_startup.jpg",
+        "assets/photos/seed/presentation.jpg",
         "https://commons.wikimedia.org/wiki/File:How_to_start_great_startup.jpg",
     ),
     "计算机网络": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Cat_7_Network_Cable_Markings.jpg/960px-Cat_7_Network_Cable_Markings.jpg",
+        "assets/photos/seed/computer-lab.jpg",
         "https://commons.wikimedia.org/wiki/File:Cat_7_Network_Cable_Markings.jpg",
     ),
     "心理健康教育": (
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Human_conduct%3B_a_textbook_in_general_philosophy_and_applied_psychology_for_students_in_high_schools_%281918%29_%2814765768675%29.jpg/960px-Human_conduct%3B_a_textbook_in_general_philosophy_and_applied_psychology_for_students_in_high_schools_%281918%29_%2814765768675%29.jpg",
+        "assets/photos/seed/campus-walk.jpg",
         "https://commons.wikimedia.org/wiki/File:Human_conduct;_a_textbook_in_general_philosophy_and_applied_psychology_for_students_in_high_schools_(1918)_(14765768675).jpg",
     ),
 }
+
+UCL_BADGE_KEYS = [
+    "paris-saint-germain",
+    "real-madrid",
+    "manchester-city",
+    "bayern-munich",
+    "liverpool",
+    "inter-milan",
+    "chelsea",
+    "borussia-dortmund",
+    "barcelona",
+    "arsenal",
+    "bayer-leverkusen",
+    "atl-tico-madrid",
+    "benfica",
+    "atalanta",
+    "villarreal",
+    "juventus",
+    "eintracht-frankfurt",
+    "club-brugge",
+    "tottenham-hotspur",
+    "psv-eindhoven",
+    "ajax",
+    "napoli",
+    "sporting-cp",
+    "olympiacos",
+    "slavia-prague",
+    "bod-glimt",
+    "marseille",
+    "copenhagen",
+    "monaco",
+    "galatasaray",
+    "union-saint-gilloise",
+    "qaraba",
+    "athletic-bilbao",
+    "newcastle-united",
+    "pafos",
+    "kairat",
+]
+
+
+def football_badge_key_for(seed: str | int | None) -> str:
+    value = str(seed or "campus-bridge")
+    index = int(sha1(value.encode("utf-8")).hexdigest()[:8], 16) % len(UCL_BADGE_KEYS)
+    return UCL_BADGE_KEYS[index]
 
 
 def utcnow() -> datetime:
@@ -68,15 +115,22 @@ def utcnow() -> datetime:
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=True, index=True)
     nickname = db.Column(db.String(40), nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     avatar = db.Column(db.String(255))
     cover_image = db.Column(db.String(255))
     bio = db.Column(db.String(180), default="")
+    campus_department = db.Column(db.String(80), default="")
+    grade = db.Column(db.String(30), default="")
+    identity_verified = db.Column(db.Boolean, default=False, nullable=False)
     role = db.Column(db.String(20), default="user", nullable=False)
     experience = db.Column(db.Integer, default=0, nullable=False)
     theme_preference = db.Column(db.String(12), default="light", nullable=False)
+    notification_muted_types = db.Column(db.String(160), default="")
     default_activity_visibility = db.Column(db.String(20), default="public", nullable=False)
+    favorites_visibility = db.Column(db.String(20), default="public", nullable=False)
+    football_badge_key = db.Column(db.String(80), default="")
     deactivation_requested = db.Column(db.Boolean, default=False, nullable=False)
     deactivation_reason = db.Column(db.String(300), default="")
     deactivation_requested_at = db.Column(db.DateTime)
@@ -106,9 +160,14 @@ class User(UserMixin, db.Model):
     def avatar_url(self) -> str:
         if self.avatar:
             if self.avatar.startswith("http"):
-                return self.avatar
+                return self.default_avatar_url
             return url_for("static", filename=self.avatar)
-        return f"https://api.dicebear.com/10.x/thumbs/svg?seed={self.username}"
+        return self.default_avatar_url
+
+    @property
+    def default_avatar_url(self) -> str:
+        avatar_index = (self.id or sum(ord(char) for char in self.username)) % 6
+        return url_for("static", filename=f"assets/avatars/default-{avatar_index}.svg")
 
     @property
     def cover_url(self) -> str:
@@ -117,6 +176,14 @@ class User(UserMixin, db.Model):
                 return self.cover_image
             return url_for("static", filename=self.cover_image)
         return url_for("static", filename="assets/photos/profile/profile-student-book.jpg")
+
+    @property
+    def badge_key(self) -> str:
+        return self.football_badge_key or football_badge_key_for(self.id or self.username)
+
+    @property
+    def badge_url(self) -> str:
+        return url_for("static", filename=f"assets/badges/ucl/{self.badge_key}.png")
 
     def has_active_punishment(self, punishment_type_prefix: str | None = None) -> bool:
         now = utcnow()
@@ -142,6 +209,19 @@ class ExperienceLog(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     user = db.relationship("User", backref=db.backref("experience_logs", lazy="dynamic"))
+
+
+class EmailVerificationCode(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), nullable=False, index=True)
+    purpose = db.Column(db.String(30), nullable=False, index=True)
+    code_hash = db.Column(db.String(255), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    used_at = db.Column(db.DateTime)
+
+    user = db.relationship("User", backref=db.backref("email_codes", lazy="dynamic"))
 
 
 class Punishment(db.Model):
@@ -182,6 +262,10 @@ class Post(db.Model):
     category_id = db.Column(db.Integer, db.ForeignKey("post_category.id"), nullable=False, index=True)
     title = db.Column(db.String(80), nullable=False)
     content = db.Column(db.Text, nullable=False)
+    tags = db.Column(db.String(160), default="")
+    status = db.Column(db.String(20), default="open", nullable=False)
+    is_pinned = db.Column(db.Boolean, default=False, nullable=False)
+    is_featured = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
     is_deleted = db.Column(db.Boolean, default=False, nullable=False)
@@ -191,6 +275,7 @@ class Post(db.Model):
     images = db.relationship("PostImage", back_populates="post", cascade="all, delete-orphan", lazy="dynamic")
     comments = db.relationship("PostComment", back_populates="post", lazy="dynamic")
     likes = db.relationship("PostLike", back_populates="post", cascade="all, delete-orphan", lazy="dynamic")
+    favorites = db.relationship("PostFavorite", back_populates="post", cascade="all, delete-orphan", lazy="dynamic")
 
     @property
     def like_count(self) -> int:
@@ -204,6 +289,11 @@ class Post(db.Model):
         if not user or not user.is_authenticated:
             return False
         return self.likes.filter_by(user_id=user.id).first() is not None
+
+    def favorited_by(self, user: User) -> bool:
+        if not user or not user.is_authenticated:
+            return False
+        return self.favorites.filter_by(user_id=user.id).first() is not None
 
 
 class PostImage(db.Model):
@@ -255,6 +345,18 @@ class PostLike(db.Model):
     user = db.relationship("User", backref=db.backref("post_likes", lazy="dynamic"))
 
     __table_args__ = (db.UniqueConstraint("post_id", "user_id", name="uq_post_like"),)
+
+
+class PostFavorite(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("post.id"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    post = db.relationship("Post", back_populates="favorites")
+    user = db.relationship("User", backref=db.backref("post_favorites", lazy="dynamic"))
+
+    __table_args__ = (db.UniqueConstraint("post_id", "user_id", name="uq_post_favorite"),)
 
 
 class PostCommentLike(db.Model):
@@ -316,7 +418,7 @@ class Course(db.Model):
         image = self.image_value
         if image:
             if image.startswith("http"):
-                return image
+                return url_for("static", filename="assets/photos/courses/courses-library-wide.jpg")
             return url_for("static", filename=image)
         return url_for("static", filename="assets/photos/courses/courses-library-wide.jpg")
 
@@ -330,6 +432,13 @@ class CourseReview(db.Model):
     course_id = db.Column(db.Integer, db.ForeignKey("course.id"), nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     score = db.Column(db.Integer, nullable=False)
+    homework_score = db.Column(db.Integer, default=3, nullable=False)
+    grading_score = db.Column(db.Integer, default=3, nullable=False)
+    interaction_score = db.Column(db.Integer, default=3, nullable=False)
+    difficulty_score = db.Column(db.Integer, default=3, nullable=False)
+    recommendation_score = db.Column(db.Integer, default=3, nullable=False)
+    clarity_score = db.Column(db.Integer, default=3, nullable=False)
+    is_anonymous = db.Column(db.Boolean, default=False, nullable=False)
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
@@ -509,6 +618,8 @@ class ChatMessage(db.Model):
     receiver_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     content = db.Column(db.Text, default="")
     image_path = db.Column(db.String(255))
+    attachment_name = db.Column(db.String(255), default="")
+    attachment_mime = db.Column(db.String(120), default="")
     message_type = db.Column(db.String(20), default="text", nullable=False)
     is_read = db.Column(db.Boolean, default=False, nullable=False)
     deleted_by_sender = db.Column(db.Boolean, default=False, nullable=False)
@@ -520,9 +631,32 @@ class ChatMessage(db.Model):
 
     @property
     def image_url(self) -> str | None:
+        if self.attachment_kind != "image":
+            return None
+        return self.attachment_url
+
+    @property
+    def attachment_url(self) -> str | None:
         if not self.image_path:
             return None
         return url_for("static", filename=self.image_path)
+
+    @property
+    def attachment_kind(self) -> str | None:
+        if not self.image_path:
+            return None
+        suffix = Path(self.image_path).suffix.lower()
+        if suffix in {".jpg", ".jpeg", ".png", ".gif", ".webp"}:
+            return "image"
+        if suffix in {".doc", ".docx"}:
+            return "word"
+        if suffix in {".xls", ".xlsx", ".csv"}:
+            return "excel"
+        if suffix == ".pdf":
+            return "pdf"
+        if suffix in {".md", ".markdown"}:
+            return "markdown"
+        return "file"
 
 
 class Notification(db.Model):

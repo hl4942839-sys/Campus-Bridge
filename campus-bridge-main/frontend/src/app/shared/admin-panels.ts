@@ -101,13 +101,15 @@ export class AdminExportPanelComponent {
   exportVisual(dataset: string) {
     const visuals: Record<string, { image: string; icon: string }> = {
       overview: { image: '/static/assets/photos/detail/campus-student-center.jpg', icon: 'bi-graph-up-arrow' },
-      users: { image: '/static/assets/photos/campus/campus-friends.jpg', icon: 'bi-people-fill' },
-      posts: { image: '/static/assets/photos/detail/forum-lounge.jpg', icon: 'bi-chat-square-text-fill' },
-      comments: { image: '/static/assets/photos/detail/forum-study-desk.jpg', icon: 'bi-chat-left-dots-fill' },
+      users: { image: '/static/assets/photos/profile/profile-student-book.jpg', icon: 'bi-people-fill' },
+      posts: { image: '/static/assets/photos/forum/forum-bulletin-board.jpg', icon: 'bi-chat-square-text-fill' },
+      comments: { image: '/static/assets/photos/seed/bulletin-board.jpg', icon: 'bi-chat-left-dots-fill' },
       courses: { image: '/static/assets/photos/courses/courses-library-wide.jpg', icon: 'bi-journal-bookmark-fill' },
-      reviews: { image: '/static/assets/photos/courses/course-auditorium.jpg', icon: 'bi-star-fill' },
-      reports: { image: '/static/assets/photos/detail/report-review.jpg', icon: 'bi-shield-exclamation' },
-      punishments: { image: '/static/assets/photos/detail/admin-governance.jpg', icon: 'bi-ban' },
+      reviews: { image: '/static/assets/photos/courses/textbooks/database-system-data-model.jpg', icon: 'bi-star-fill' },
+      activities: { image: '/static/uploads/activities/15fd1a1f6214484a8ec02bc79fc04c20.png', icon: 'bi-lightning-charge-fill' },
+      reports: { image: '/static/assets/photos/campus/campus-tree-walk.jpg', icon: 'bi-shield-exclamation' },
+      punishments: { image: '/static/assets/photos/seed/night-campus.jpg', icon: 'bi-ban' },
+      messages: { image: '/static/assets/photos/chat/chat-campus-building.jpg', icon: 'bi-chat-dots-fill' },
     };
     return visuals[dataset] || visuals['overview'];
   }

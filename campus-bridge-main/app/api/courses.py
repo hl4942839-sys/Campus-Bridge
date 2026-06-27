@@ -14,7 +14,7 @@ from ..services.notification_service import create_notification
 from ..services.permission_service import can_comment, can_review_course
 from .forum import REPORT_REASON_LABELS, report_reason_label
 from .serializers import serialize_course, serialize_course_reply, serialize_course_review
-from .utils import api_admin_required, api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload, paginate_query, pagination_args
+from .utils import api_admin_required, api_error, api_login_required, api_response, ensure_clean_content, ensure_permission, int_or_none, json_payload, paginate_query, pagination_args
 
 
 bp = Blueprint("api_courses", __name__)
@@ -23,10 +23,12 @@ bp = Blueprint("api_courses", __name__)
 def _course_stats(course_ids: list[int]) -> dict[int, dict]:
     if not course_ids:
         return {}
+    empty_dimensions = {"interaction": 0, "homework": 0, "recommendation": 0, "clarity": 0, "practice": 0, "grading": 0}
     stats = {
         course_id: {
             "averageScore": 0.0,
             "reviewCount": 0,
+            "dimensionAverages": dict(empty_dimensions),
             "latestReview": None,
             "hotReview": None,
             "reviewLikeCounts": {},
@@ -36,14 +38,32 @@ def _course_stats(course_ids: list[int]) -> dict[int, dict]:
     }
 
     aggregates = (
-        db.session.query(CourseReview.course_id, func.count(CourseReview.id), func.avg(CourseReview.score))
+        db.session.query(
+            CourseReview.course_id,
+            func.count(CourseReview.id),
+            func.avg(CourseReview.score),
+            func.avg(CourseReview.interaction_score),
+            func.avg(CourseReview.homework_score),
+            func.avg(CourseReview.recommendation_score),
+            func.avg(CourseReview.clarity_score),
+            func.avg(CourseReview.difficulty_score),
+            func.avg(CourseReview.grading_score),
+        )
         .filter(CourseReview.course_id.in_(course_ids), CourseReview.is_deleted.is_(False))
         .group_by(CourseReview.course_id)
         .all()
     )
-    for course_id, review_count, average_score in aggregates:
+    for course_id, review_count, average_score, interaction, homework, recommendation, clarity, practice, grading in aggregates:
         stats[course_id]["reviewCount"] = int(review_count or 0)
         stats[course_id]["averageScore"] = round(float(average_score or 0), 1)
+        stats[course_id]["dimensionAverages"] = {
+            "interaction": round(float(interaction or 0), 1),
+            "homework": round(float(homework or 0), 1),
+            "recommendation": round(float(recommendation or 0), 1),
+            "clarity": round(float(clarity or 0), 1),
+            "practice": round(float(practice or 0), 1),
+            "grading": round(float(grading or 0), 1),
+        }
 
     review_rows = (
         db.session.query(
@@ -170,15 +190,74 @@ def _serialize_course_reviews(reviews: list[CourseReview], include_replies: bool
     ]
 
 
+def _course_detail_stats(course_id: int) -> dict:
+    row = (
+        db.session.query(
+            func.count(CourseReview.id),
+            func.avg(CourseReview.score),
+            func.avg(CourseReview.interaction_score),
+            func.avg(CourseReview.homework_score),
+            func.avg(CourseReview.recommendation_score),
+            func.avg(CourseReview.clarity_score),
+            func.avg(CourseReview.difficulty_score),
+            func.avg(CourseReview.grading_score),
+        )
+        .filter(CourseReview.course_id == course_id, CourseReview.is_deleted.is_(False))
+        .one()
+    )
+    review_count, average_score, interaction, homework, recommendation, clarity, practice, grading = row
+    return {
+        "averageScore": round(float(average_score or 0), 1),
+        "reviewCount": int(review_count or 0),
+        "dimensionAverages": {
+            "interaction": round(float(interaction or 0), 1),
+            "homework": round(float(homework or 0), 1),
+            "recommendation": round(float(recommendation or 0), 1),
+            "clarity": round(float(clarity or 0), 1),
+            "practice": round(float(practice or 0), 1),
+            "grading": round(float(grading or 0), 1),
+        },
+    }
+
+
+def _read_review_dimensions(payload: dict) -> tuple[dict[str, int | bool] | None, dict[str, str]]:
+    dimension_payload = payload.get("dimensions") if isinstance(payload.get("dimensions"), dict) else payload
+    mapping = {
+        "interaction_score": ("interaction", "课堂互动"),
+        "homework_score": ("homework", "作业压力"),
+        "recommendation_score": ("recommendation", "推荐指数"),
+        "clarity_score": ("clarity", "内容清晰"),
+        "difficulty_score": ("practice", "实践含量"),
+        "grading_score": ("grading", "给分透明"),
+    }
+    data: dict[str, int | bool] = {}
+    errors: dict[str, str] = {}
+    for model_key, (payload_key, label) in mapping.items():
+        raw_value = dimension_payload.get(payload_key, dimension_payload.get(model_key, 3))
+        try:
+            value = int(raw_value)
+        except (TypeError, ValueError):
+            errors[payload_key] = f"{label}必须是 1-5 分。"
+            continue
+        if not 1 <= value <= 5:
+            errors[payload_key] = f"{label}必须是 1-5 分。"
+        data[model_key] = value
+    data["is_anonymous"] = bool(payload.get("isAnonymous", payload.get("is_anonymous", False)))
+    return (None if errors else data), errors
+
+
 @bp.get("")
 @api_login_required
 def index():
     q = request.args.get("q", "").strip()
     sort = request.args.get("sort", "latest")
+    semester = request.args.get("semester", "").strip()
     query = Course.query.filter_by(is_deleted=False)
     if q:
         like = f"%{q}%"
         query = query.filter(or_(Course.name.ilike(like), Course.teacher.ilike(like), Course.department.ilike(like)))
+    if semester:
+        query = query.filter(Course.semester == semester)
     all_courses = query.all()
     stats = _course_stats([course.id for course in all_courses])
     if sort == "score":
@@ -199,6 +278,8 @@ def index():
             "courses": [serialize_course(course, include_reviews=True, stats=stats.get(course.id)) for course in courses],
             "q": q,
             "sort": sort,
+            "semester": semester,
+            "semesters": [row[0] for row in db.session.query(Course.semester).filter(Course.is_deleted.is_(False), Course.semester != "").distinct().order_by(Course.semester.desc()).all()],
             "pagination": pagination,
         }
     )
@@ -346,7 +427,7 @@ def detail(course_id: int):
     )
     return api_response(
         {
-            "course": serialize_course(course),
+            "course": serialize_course(course, stats=_course_detail_stats(course.id)),
             "existingReview": _serialize_course_reviews([existing], include_replies=False)[0] if existing else None,
             "distribution": distribution,
             "reviews": _serialize_course_reviews(reviews, include_replies=True),
@@ -371,17 +452,25 @@ def review(course_id: int):
     content = str(payload.get("content", "")).strip()
     if score < 1 or score > 10 or not (2 <= len(content) <= 1000):
         return api_error("评分或评价内容不符合要求。", 400, "VALIDATION_ERROR")
+    dimensions, dimension_errors = _read_review_dimensions(payload)
+    if dimension_errors:
+        return api_error("评价维度不符合要求。", 400, "VALIDATION_ERROR", dimension_errors)
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
 
     existing = CourseReview.query.filter_by(course_id=course.id, user_id=current_user.id).first()
     if existing:
         existing.score = score
         existing.content = content
+        for key, value in (dimensions or {}).items():
+            setattr(existing, key, value)
         existing.is_deleted = False
         message = "课程评价已更新。"
         status = 200
         result = existing
     else:
-        result = CourseReview(course=course, author=current_user, score=score, content=content)
+        result = CourseReview(course=course, author=current_user, score=score, content=content, **(dimensions or {}))
         db.session.add(result)
         add_experience(current_user, 10, "course_review_created", f"评价课程：{course.name}")
         message = "课程评价已提交，经验 +10。"
@@ -405,6 +494,9 @@ def reply(review_id: int):
     reply_to_id = int_or_none(payload.get("replyToId") or payload.get("reply_to_id")) or parent_id
     if not (1 <= len(content) <= 500):
         return api_error("回复内容需为 1-500 字。", 400, "VALIDATION_ERROR")
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
 
     parent = None
     notification_target = None

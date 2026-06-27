@@ -23,15 +23,23 @@ export interface Level {
 export interface User {
   id: number;
   username: string;
+  email?: string;
   nickname: string;
   avatar: string;
   coverImage: string;
   bio: string;
+  campusDepartment: string;
+  grade: string;
+  identityVerified: boolean;
   role: string;
   experience: number;
   level: Level;
   themePreference: string;
+  notificationMutedTypes: string[];
   defaultActivityVisibility: string;
+  favoritesVisibility: string;
+  footballBadgeKey: string;
+  footballBadgeUrl: string;
   accountActive: boolean;
   createdAt: string;
   isAdmin: boolean;
@@ -77,12 +85,20 @@ export interface Post {
   category: Category;
   title: string;
   content: string;
+  tags: string[];
+  status: string;
+  isPinned: boolean;
+  isFeatured: boolean;
+  isHighLike?: boolean;
+  highLikeRank?: number | null;
   createdAt: string;
   updatedAt?: string;
   isDeleted: boolean;
   likeCount: number;
   commentCount: number;
   likedByCurrentUser: boolean;
+  favoritedByCurrentUser: boolean;
+  favoriteCount: number;
   images: PostImage[];
   comments?: Comment[];
 }
@@ -101,8 +117,18 @@ export interface Course {
   createdAt: string;
   averageScore: number;
   reviewCount: number;
+  dimensionAverages: CourseReviewDimensions;
   latestReview?: CourseReview | null;
   hotReview?: CourseReview | null;
+}
+
+export interface CourseReviewDimensions {
+  homework: number;
+  interaction: number;
+  recommendation: number;
+  clarity: number;
+  practice: number;
+  grading: number;
 }
 
 export interface CourseReview {
@@ -110,7 +136,10 @@ export interface CourseReview {
   courseId: number;
   courseName?: string;
   author: User;
+  realAuthorId?: number | null;
   score: number;
+  dimensions: CourseReviewDimensions;
+  isAnonymous: boolean;
   content: string;
   createdAt: string;
   updatedAt?: string;
@@ -172,6 +201,10 @@ export interface ChatMessage {
   receiver: User;
   content: string;
   imageUrl: string | null;
+  attachmentUrl?: string | null;
+  attachmentName?: string;
+  attachmentMime?: string;
+  attachmentKind?: 'image' | 'word' | 'excel' | 'pdf' | 'markdown' | 'file' | null;
   messageType: string;
   isRead: boolean;
   createdAt: string;
@@ -214,6 +247,9 @@ export interface ReportRow {
   reason: string;
   description: string;
   status: string;
+  riskLevel?: string;
+  slaHours?: number;
+  slaState?: string;
   adminNote: string;
   createdAt: string;
   handledAt?: string | null;

@@ -29,14 +29,25 @@
           }
         </ul>
         <div class="nav-actions">
+          <form class="global-search" role="search" (submit)="$event.preventDefault(); globalSearch(globalSearchInput.value)">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input #globalSearchInput type="search" placeholder="搜索帖子、课程、同学" autocomplete="off" enterkeyhint="search" aria-label="全站搜索">
+          </form>
           <button class="icon-button" type="button" (click)="toggleTheme()" aria-label="切换深浅色模式" title="切换深浅色模式">
             <i class="bi" [class.bi-sun]="isDark()" [class.bi-moon-stars]="!isDark()" aria-hidden="true"></i>
           </button>
-          <a class="profile-chip" [routerLink]="['/profiles', user.id]">
-            <img [src]="user.avatar" [alt]="user.nickname + '的头像'">
-            <span>{{ user.nickname }}</span>
-          </a>
-          <button class="btn btn-outline-secondary btn-sm" type="button" (click)="logout()"><i class="bi bi-box-arrow-right"></i> 注销</button>
+          <div class="account-menu">
+            <button class="profile-chip account-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+              <img [src]="user.avatar" [alt]="user.nickname + '的头像'">
+              <span>{{ user.nickname }}</span>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+            <div class="account-menu-drawer" role="menu" aria-label="账号菜单">
+              <a class="account-menu-item" role="menuitem" [routerLink]="['/profiles', user.id]"><i class="bi bi-person"></i><span>个人主页</span></a>
+              <a class="account-menu-item" role="menuitem" routerLink="/profiles/me/edit"><i class="bi bi-gear"></i><span>个人设置</span></a>
+              <button class="account-menu-item danger" role="menuitem" type="button" (click)="logout()"><i class="bi bi-box-arrow-right"></i><span>退出登录</span></button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

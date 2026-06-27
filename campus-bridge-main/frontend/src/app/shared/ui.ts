@@ -100,7 +100,7 @@ export class PageErrorComponent {
   template: `
     <div class="emoji-bar" aria-label="黄豆表情包">
       @for (item of emojis; track item.key) {
-        <button type="button" (click)="selected.emit('[yd:' + item.key + ']')" [attr.aria-label]="'插入' + item.label" [title]="item.label">
+        <button type="button" (click)="selected.emit(emojiValue(item.key))" [attr.aria-label]="'插入' + item.label" [title]="item.label">
           <img [src]="'/static/assets/emojis/yellowbean/' + item.file" alt="">
         </button>
       }
@@ -110,6 +110,20 @@ export class PageErrorComponent {
 export class EmojiPickerComponent {
   @Output() selected = new EventEmitter<string>();
   readonly emojis = YELLOW_BEAN_EMOJIS;
+  readonly emojiChars: Record<string, string> = {
+    smile: '🙂',
+    laugh: '😄',
+    cry: '😢',
+    thinking: '🤔',
+    thumb: '👍',
+    awkward: '😑',
+    angry: '😠',
+    sleepy: '😴',
+  };
+
+  emojiValue(key: string) {
+    return this.emojiChars[key] || '';
+  }
 }
 
 @Component({

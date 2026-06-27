@@ -9,6 +9,8 @@ const BASE_URL = process.env.CAMPUS_BRIDGE_BASE_URL || 'http://localhost:4200';
 const checks = [
   { name: 'forum-desktop', path: '/forum', viewport: { width: 1366, height: 768 }, title: /校园论坛|论坛/ },
   { name: 'forum-mobile', path: '/forum', viewport: { width: 390, height: 844 }, title: /校园论坛|论坛/ },
+  { name: 'search-desktop', path: '/search?q=数据库', viewport: { width: 1366, height: 768 }, title: /搜索|校园内容/ },
+  { name: 'search-mobile', path: '/search?q=数据库', viewport: { width: 390, height: 844 }, title: /搜索|校园内容/ },
   { name: 'courses-desktop', path: '/courses', viewport: { width: 1366, height: 768 }, title: /课程评价/ },
   { name: 'courses-mobile', path: '/courses', viewport: { width: 390, height: 844 }, title: /课程评价/ },
   { name: 'chat-desktop', path: '/chat', viewport: { width: 1366, height: 768 }, title: /好友聊天/ },

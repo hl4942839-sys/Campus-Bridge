@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from hashlib import sha1
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -7,7 +8,7 @@ from sqlalchemy import inspect, text
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .extensions import db, login_manager
-from .models import User
+from .models import User, football_badge_key_for
 from .security import user_from_bearer_token
 from .services.emoji_service import render_rich_text
 
@@ -169,3 +170,166 @@ def ensure_compat_schema(app: Flask) -> None:
                 changed = True
             if changed:
                 db.session.commit()
+
+        if inspect(engine).has_table("post"):
+            post_columns = {row[1] for row in db.session.execute(text("PRAGMA table_info(post)"))}
+            changed = False
+            if "tags" not in post_columns:
+                db.session.execute(text("ALTER TABLE post ADD COLUMN tags VARCHAR(160) DEFAULT ''"))
+                changed = True
+            if "status" not in post_columns:
+                db.session.execute(text("ALTER TABLE post ADD COLUMN status VARCHAR(20) DEFAULT 'open' NOT NULL"))
+                changed = True
+            if "is_pinned" not in post_columns:
+                db.session.execute(text("ALTER TABLE post ADD COLUMN is_pinned BOOLEAN DEFAULT 0 NOT NULL"))
+                changed = True
+            if "is_featured" not in post_columns:
+                db.session.execute(text("ALTER TABLE post ADD COLUMN is_featured BOOLEAN DEFAULT 0 NOT NULL"))
+                changed = True
+            if changed:
+                db.session.commit()
+        db.create_all()
+
+        if inspect(engine).has_table("chat_message"):
+            chat_columns = {row[1] for row in db.session.execute(text("PRAGMA table_info(chat_message)"))}
+            changed = False
+            if "attachment_name" not in chat_columns:
+                db.session.execute(text("ALTER TABLE chat_message ADD COLUMN attachment_name VARCHAR(255) DEFAULT ''"))
+                changed = True
+            if "attachment_mime" not in chat_columns:
+                db.session.execute(text("ALTER TABLE chat_message ADD COLUMN attachment_mime VARCHAR(120) DEFAULT ''"))
+                changed = True
+            if changed:
+                db.session.commit()
+
+        if inspect(engine).has_table("course_review"):
+            review_columns = {row[1] for row in db.session.execute(text("PRAGMA table_info(course_review)"))}
+            changed = False
+            review_defaults = {
+                "homework_score": "INTEGER DEFAULT 3 NOT NULL",
+                "grading_score": "INTEGER DEFAULT 3 NOT NULL",
+                "interaction_score": "INTEGER DEFAULT 3 NOT NULL",
+                "difficulty_score": "INTEGER DEFAULT 3 NOT NULL",
+                "recommendation_score": "INTEGER DEFAULT 3 NOT NULL",
+                "clarity_score": "INTEGER DEFAULT 3 NOT NULL",
+                "is_anonymous": "BOOLEAN DEFAULT 0 NOT NULL",
+            }
+            for column, definition in review_defaults.items():
+                if column not in review_columns:
+                    db.session.execute(text(f"ALTER TABLE course_review ADD COLUMN {column} {definition}"))
+                    changed = True
+            if changed:
+                db.session.commit()
+            db.session.execute(text("CREATE TABLE IF NOT EXISTS app_migration_marker (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)"))
+            backfill_done = db.session.execute(
+                text("SELECT 1 FROM app_migration_marker WHERE name = 'course_review_three_dimension_backfill'")
+            ).first()
+            if not backfill_done:
+                db.session.execute(
+                    text(
+                        """
+                        UPDATE course_review
+                        SET
+                            interaction_score = max(1, min(5, CAST(round(score / 2.0) AS INTEGER) + ((id % 3) - 1))),
+                            homework_score = max(1, min(5, 6 - CAST(round(score / 2.0) AS INTEGER) + (((id + 1) % 3) - 1))),
+                            recommendation_score = max(1, min(5, CAST(round(score / 2.0) AS INTEGER) + CASE WHEN score >= 8 THEN 1 ELSE 0 END - (id % 2))),
+                            grading_score = max(1, min(5, CAST(round(score / 2.0) AS INTEGER) + CASE WHEN score >= 8 THEN 1 ELSE 0 END - (id % 2))),
+                            difficulty_score = max(1, min(5, 6 - CAST(round(score / 2.0) AS INTEGER) + (((id + 1) % 3) - 1)))
+                        WHERE homework_score = grading_score
+                          AND grading_score = interaction_score
+                          AND interaction_score = difficulty_score
+                          AND difficulty_score = recommendation_score
+                        """
+                    )
+                )
+                db.session.execute(
+                    text(
+                        "INSERT INTO app_migration_marker (name, applied_at) VALUES ('course_review_three_dimension_backfill', :applied_at)"
+                    ),
+                    {"applied_at": datetime.now(UTC).isoformat()},
+                )
+            six_dim_backfill_done = db.session.execute(
+                text("SELECT 1 FROM app_migration_marker WHERE name = 'course_review_six_dimension_backfill'")
+            ).first()
+            if not six_dim_backfill_done:
+                db.session.execute(
+                    text(
+                        """
+                        UPDATE course_review
+                        SET
+                            clarity_score = max(1, min(5, CAST(round(score / 2.0) AS INTEGER) + CASE WHEN id % 4 IN (0, 1) THEN 1 ELSE 0 END - CASE WHEN score <= 6 THEN 1 ELSE 0 END)),
+                            difficulty_score = max(1, min(5, 2 + (id % 4) + CASE WHEN score >= 8 THEN 1 ELSE 0 END)),
+                            grading_score = max(1, min(5, recommendation_score + CASE WHEN id % 3 = 0 THEN -1 WHEN id % 3 = 1 THEN 0 ELSE 1 END))
+                        """
+                    )
+                )
+                db.session.execute(
+                    text(
+                        "INSERT INTO app_migration_marker (name, applied_at) VALUES ('course_review_six_dimension_backfill', :applied_at)"
+                    ),
+                    {"applied_at": datetime.now(UTC).isoformat()},
+                )
+            db.session.commit()
+
+        if inspect(engine).has_table("user"):
+            user_columns = {row[1] for row in db.session.execute(text("PRAGMA table_info(user)"))}
+            changed = False
+            if "email" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN email VARCHAR(120)"))
+                changed = True
+            if "campus_department" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN campus_department VARCHAR(80) DEFAULT ''"))
+                changed = True
+            if "grade" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN grade VARCHAR(30) DEFAULT ''"))
+                changed = True
+            if "identity_verified" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN identity_verified BOOLEAN DEFAULT 0 NOT NULL"))
+                changed = True
+            if "notification_muted_types" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN notification_muted_types VARCHAR(160) DEFAULT ''"))
+                changed = True
+            if "favorites_visibility" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN favorites_visibility VARCHAR(20) DEFAULT 'public' NOT NULL"))
+                changed = True
+            if "football_badge_key" not in user_columns:
+                db.session.execute(text("ALTER TABLE user ADD COLUMN football_badge_key VARCHAR(80) DEFAULT ''"))
+                changed = True
+            if changed:
+                db.session.commit()
+            admin_email = app.config.get("ADMIN_EMAIL", "3314926317@qq.com")
+            used_emails: set[str] = set()
+            users = User.query.order_by(User.id.asc()).all()
+            primary_admin_id = None
+            for user in users:
+                if user.username == "admin" or user.is_admin:
+                    user.email = admin_email
+                    used_emails.add(admin_email.lower())
+                    primary_admin_id = user.id
+                    break
+            for user in users:
+                if user.id == primary_admin_id:
+                    user.email = admin_email
+                    used_emails.add(admin_email.lower())
+                    continue
+                current_email = (user.email or "").strip().lower()
+                if current_email and current_email not in used_emails:
+                    user.email = current_email
+                    used_emails.add(current_email)
+                    continue
+                suffix = sha1(f"{user.id}:{user.username}".encode("utf-8")).hexdigest()[:8]
+                email = f"student-{user.id}-{suffix}@campus-bridge.local"
+                while email.lower() in used_emails:
+                    suffix = sha1(f"{email}:{user.id}".encode("utf-8")).hexdigest()[:8]
+                    email = f"student-{user.id}-{suffix}@campus-bridge.local"
+                user.email = email
+                used_emails.add(email.lower())
+            for user in users:
+                if not user.favorites_visibility:
+                    user.favorites_visibility = "public"
+                if not user.football_badge_key:
+                    user.football_badge_key = football_badge_key_for(user.id or user.username)
+            if users:
+                db.session.commit()
+            db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_user_email ON user(email) WHERE email IS NOT NULL AND email != ''"))
+            db.session.commit()

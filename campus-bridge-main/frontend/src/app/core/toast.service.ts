@@ -6,6 +6,8 @@ export interface ToastMessage {
   text: string;
 }
 
+const TOAST_DISMISS_MS = 2000;
+
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private nextId = 1;
@@ -14,7 +16,7 @@ export class ToastService {
   show(text: string, category: ToastMessage['category'] = 'info') {
     const id = this.nextId++;
     this.messages.update((messages) => [...messages, { id, category, text }]);
-    window.setTimeout(() => this.dismiss(id), 4200);
+    window.setTimeout(() => this.dismiss(id), TOAST_DISMISS_MS);
   }
 
   success(text: string) {

@@ -1,11 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiService } from '../core/api.service';
-import { Course, CourseReply, CourseReview, PaginationMeta } from '../models';
+import { Course, CourseReply, CourseReview, CourseReviewDimensions, PaginationMeta } from '../models';
 
 interface CourseListPayload {
   courses: Course[];
   q: string;
   sort: string;
+  semester: string;
+  semesters: string[];
   pagination: PaginationMeta;
 }
 
@@ -27,7 +29,7 @@ interface CourseDetailPayload {
 export class CourseService {
   private readonly api = inject(ApiService);
 
-  list(params: { q?: string; sort?: string; page?: number; pageSize?: number } = {}) {
+  list(params: { q?: string; sort?: string; semester?: string; page?: number; pageSize?: number } = {}) {
     return this.api.get<CourseListPayload>('/courses', params);
   }
 
@@ -51,7 +53,7 @@ export class CourseService {
     return this.api.delete<null>(`/courses/${id}`);
   }
 
-  review(courseId: number, payload: { score: number; content: string }) {
+  review(courseId: number, payload: { score: number; content: string; dimensions: CourseReviewDimensions; isAnonymous: boolean }) {
     return this.api.post<CourseReview>(`/courses/${courseId}/reviews`, payload);
   }
 

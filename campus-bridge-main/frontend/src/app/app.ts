@@ -61,6 +61,12 @@ export class App implements OnInit, OnDestroy {
     this.auth.logout().subscribe();
   }
 
+  globalSearch(value: string) {
+    const q = value.trim();
+    if (!q) return;
+    this.router.navigate(['/search'], { queryParams: { q } });
+  }
+
   private syncRouteTheme(url: string) {
     this.authRoute = url.startsWith('/login') || url.startsWith('/register');
     if (this.authRoute) {

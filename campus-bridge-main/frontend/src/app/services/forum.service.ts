@@ -7,6 +7,10 @@ interface PostListPayload {
   categories: Category[];
   activeCategoryId: number | null;
   q: string;
+  tag: string;
+  sort: string;
+  highLikeIds?: number[];
+  highLikeRanks?: Record<number, number>;
   pagination: PaginationMeta;
   hotPosts: { post: Post; likes: number }[];
 }
@@ -15,7 +19,7 @@ interface PostListPayload {
 export class ForumService {
   private readonly api = inject(ApiService);
 
-  list(params: { q?: string; category?: number | null; page?: number; pageSize?: number } = {}) {
+  list(params: { q?: string; category?: number | null; tag?: string; sort?: string; page?: number; pageSize?: number } = {}) {
     return this.api.get<PostListPayload>('/forum/posts', params);
   }
 
@@ -27,7 +31,7 @@ export class ForumService {
     return this.api.post<Post>('/forum/posts', form);
   }
 
-  update(postId: number, payload: { categoryId: number; title: string; content: string } | FormData) {
+  update(postId: number, payload: { categoryId: number; title: string; content: string; tags?: string; status?: string } | FormData) {
     return this.api.patch<Post>(`/forum/posts/${postId}`, payload);
   }
 
@@ -37,6 +41,10 @@ export class ForumService {
 
   likePost(postId: number) {
     return this.api.post<{ likeCount: number; liked: boolean }>(`/forum/posts/${postId}/like`);
+  }
+
+  favoritePost(postId: number) {
+    return this.api.post<{ favoriteCount: number; favorited: boolean }>(`/forum/posts/${postId}/favorite`);
   }
 
   likeComment(commentId: number) {

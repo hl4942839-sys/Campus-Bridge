@@ -7,10 +7,10 @@ from sqlalchemy import and_, or_
 from ..extensions import db
 from ..models import ChatMessage, FriendRequest, Friendship, Report, User, utcnow
 from ..services.notification_service import create_notification
-from ..services.upload_service import UploadError, save_upload
+from ..services.upload_service import UploadError, save_chat_attachment
 from .forum import REPORT_REASON_LABELS, report_reason_label
 from .serializers import serialize_message, serialize_user
-from .utils import api_error, api_login_required, api_response, json_payload
+from .utils import api_error, api_login_required, api_response, ensure_clean_content, json_payload
 
 
 bp = Blueprint("api_chat", __name__)
@@ -91,21 +91,30 @@ def send_message(friend_id: int):
     if not are_friends(current_user.id, friend.id):
         return api_error("只有好友之间才能聊天。", 403, "NOT_FRIENDS")
     content = request.form.get("content", "").strip()
-    image_path = None
-    file = request.files.get("image")
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
+    attachment_path = None
+    attachment_name = ""
+    attachment_mime = ""
+    file = request.files.get("attachment") or request.files.get("image")
     if file and file.filename:
         try:
-            image_path = save_upload(file, "chat", current_app.config["CHAT_IMAGE_MAX_SIZE"])
+            attachment_path = save_chat_attachment(file, "chat", current_app.config["CHAT_ATTACHMENT_MAX_SIZE"])
+            attachment_name = file.filename[:255]
+            attachment_mime = (file.mimetype or "")[:120]
         except UploadError as exc:
             return api_error(str(exc), 400, "UPLOAD_ERROR")
-    if not content and not image_path:
-        return api_error("消息内容和图片不能同时为空。", 400, "VALIDATION_ERROR")
+    if not content and not attachment_path:
+        return api_error("消息内容和附件不能同时为空。", 400, "VALIDATION_ERROR")
     message = ChatMessage(
         sender=current_user,
         receiver=friend,
         content=content,
-        image_path=image_path,
-        message_type="image" if image_path and not content else "mixed" if image_path else "text",
+        image_path=attachment_path,
+        attachment_name=attachment_name,
+        attachment_mime=attachment_mime,
+        message_type="attachment" if attachment_path and not content else "mixed" if attachment_path else "text",
     )
     db.session.add(message)
     db.session.commit()
@@ -129,6 +138,9 @@ def add_friend(user_id: int):
     message = str(payload.get("message", "你好，想加你为好友。")).strip()
     if len(message) > 160:
         return api_error("申请说明过长。", 400, "VALIDATION_ERROR")
+    moderation_error = ensure_clean_content({"message": message})
+    if moderation_error:
+        return moderation_error
     request_obj = FriendRequest(sender=current_user, receiver=receiver, message=message)
     db.session.add(request_obj)
     create_notification(receiver, "friend_request", "你收到一条好友申请", current_user.nickname, "friend_request", request_obj.id)

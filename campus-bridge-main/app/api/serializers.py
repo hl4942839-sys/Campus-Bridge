@@ -38,11 +38,18 @@ def serialize_user(user: User | None, include_private: bool = False) -> dict[str
         "avatar": user.avatar_url,
         "coverImage": user.cover_url,
         "bio": user.bio,
+        "campusDepartment": user.campus_department,
+        "grade": user.grade,
+        "identityVerified": user.identity_verified,
         "role": user.role,
         "experience": user.experience,
         "level": get_user_level(user.experience),
         "themePreference": user.theme_preference,
+        "notificationMutedTypes": [item.strip() for item in (user.notification_muted_types or "").split(",") if item.strip()],
         "defaultActivityVisibility": user.default_activity_visibility,
+        "favoritesVisibility": user.favorites_visibility,
+        "footballBadgeKey": user.badge_key,
+        "footballBadgeUrl": user.badge_url,
         "accountActive": user.account_active,
         "createdAt": _format_dt(user.created_at),
         "isAdmin": user.is_admin,
@@ -50,6 +57,7 @@ def serialize_user(user: User | None, include_private: bool = False) -> dict[str
     if include_private:
         data.update(
             {
+                "email": user.email,
                 "deactivationRequested": user.deactivation_requested,
                 "deactivationReason": user.deactivation_reason,
                 "deactivationRequestedAt": _format_dt(user.deactivation_requested_at),
@@ -98,12 +106,20 @@ def serialize_post(post: Post, include_comments: bool = False) -> dict[str, Any]
         "category": serialize_category(post.category),
         "title": post.title,
         "content": post.content,
+        "tags": [tag.strip() for tag in (post.tags or "").split(",") if tag.strip()],
+        "status": post.status,
+        "isPinned": post.is_pinned,
+        "isFeatured": post.is_featured,
+        "isHighLike": bool(getattr(post, "_is_high_like", False)),
+        "highLikeRank": getattr(post, "_high_like_rank", None),
         "createdAt": _format_dt(post.created_at),
         "updatedAt": _format_dt(post.updated_at),
         "isDeleted": post.is_deleted,
         "likeCount": post.like_count,
         "commentCount": post.comment_count,
         "likedByCurrentUser": post.liked_by(current_user),
+        "favoritedByCurrentUser": post.favorited_by(current_user),
+        "favoriteCount": post.favorites.count(),
         "images": [serialize_post_image(image) for image in post.images],
     }
     if include_comments:
@@ -140,6 +156,7 @@ def serialize_course(course: Course, include_reviews: bool = False, stats: dict[
         "createdAt": _format_dt(course.created_at),
         "averageScore": average_score,
         "reviewCount": review_count,
+        "dimensionAverages": stats.get("dimensionAverages") or course_dimension_averages(course),
     }
     if include_reviews:
         latest_review = stats["latestReview"] if "latestReview" in stats else course.latest_review
@@ -180,8 +197,18 @@ def serialize_course_review(
         "id": review.id,
         "courseId": review.course_id,
         "courseName": review.course.name if review.course else None,
-        "author": serialize_user(review.author),
+        "author": anonymous_user(review.author) if review.is_anonymous else serialize_user(review.author),
+        "realAuthorId": review.author.id if review.author else None,
         "score": review.score,
+        "dimensions": {
+            "interaction": review.interaction_score,
+            "homework": review.homework_score,
+            "recommendation": review.recommendation_score,
+            "clarity": review.clarity_score,
+            "practice": review.difficulty_score,
+            "grading": review.grading_score,
+        },
+        "isAnonymous": review.is_anonymous,
         "content": review.content,
         "createdAt": _format_dt(review.created_at),
         "updatedAt": _format_dt(review.updated_at),
@@ -203,6 +230,46 @@ def serialize_course_review(
             for reply in replies
         ]
     return data
+
+
+def anonymous_user(user: User | None) -> dict[str, Any] | None:
+    if not user:
+        return None
+    return {
+        "id": user.id,
+        "username": "anonymous",
+        "nickname": "匿名同学",
+        "avatar": "/static/assets/avatars/default-0.svg",
+        "coverImage": "",
+        "bio": "",
+        "campusDepartment": "",
+        "grade": "",
+        "identityVerified": False,
+        "role": "user",
+        "experience": 0,
+        "level": get_user_level(0),
+        "themePreference": "light",
+        "notificationMutedTypes": [],
+        "defaultActivityVisibility": "public",
+        "accountActive": True,
+        "createdAt": None,
+        "isAdmin": False,
+    }
+
+
+def course_dimension_averages(course: Course) -> dict[str, float]:
+    rows = course.reviews.filter_by(is_deleted=False).all()
+    if not rows:
+        return {"interaction": 0, "homework": 0, "recommendation": 0, "clarity": 0, "practice": 0, "grading": 0}
+    total = len(rows)
+    return {
+        "interaction": round(sum(row.interaction_score for row in rows) / total, 1),
+        "homework": round(sum(row.homework_score for row in rows) / total, 1),
+        "recommendation": round(sum(row.recommendation_score for row in rows) / total, 1),
+        "clarity": round(sum(row.clarity_score for row in rows) / total, 1),
+        "practice": round(sum(row.difficulty_score for row in rows) / total, 1),
+        "grading": round(sum(row.grading_score for row in rows) / total, 1),
+    }
 
 
 def serialize_course_reply(
@@ -281,6 +348,7 @@ def serialize_friendship(row: Friendship) -> dict[str, Any]:
 
 
 def serialize_message(message: ChatMessage) -> dict[str, Any]:
+    attachment_name = (message.attachment_name or "").strip() or (message.image_path or "").rsplit("/", 1)[-1]
     return {
         "id": message.id,
         "senderId": message.sender_id,
@@ -289,6 +357,10 @@ def serialize_message(message: ChatMessage) -> dict[str, Any]:
         "receiver": serialize_user(message.receiver),
         "content": message.content,
         "imageUrl": message.image_url,
+        "attachmentUrl": message.attachment_url,
+        "attachmentName": attachment_name,
+        "attachmentMime": message.attachment_mime or "",
+        "attachmentKind": message.attachment_kind,
         "messageType": message.message_type,
         "isRead": message.is_read,
         "deletedBySender": message.deleted_by_sender,

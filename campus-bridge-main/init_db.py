@@ -83,7 +83,8 @@ POST_DATA = [
 
 
 def make_user(username, nickname, password, role, experience, bio):
-    user = User(username=username, nickname=nickname, role=role, experience=experience, bio=bio)
+    email = "3314926317@qq.com" if username == "admin" else f"{username}@campus-bridge.local"
+    user = User(username=username, email=email, nickname=nickname, role=role, experience=experience, bio=bio)
     user.set_password(password)
     user.avatar = f"https://api.dicebear.com/10.x/thumbs/svg?seed={username}-{nickname}"
     if username in {"user02", "user05"}:

@@ -13,17 +13,19 @@ from ..models import (
     PersonalActivityImage,
     PersonalActivityLike,
     Post,
+    PostFavorite,
     Report,
     User,
     utcnow,
 )
+from ..services.email_verification_service import EmailDeliveryError, EmailVerificationError, create_and_send_code, verify_code
 from ..services.experience_service import add_experience, get_user_level
 from ..services.notification_service import create_notification
 from ..services.permission_service import can_comment, can_post
 from ..services.upload_service import UploadError, save_multiple, save_upload
 from .forum import REPORT_REASON_LABELS, report_reason_label
 from .serializers import serialize_activity, serialize_activity_comment, serialize_course_review, serialize_post, serialize_user
-from .utils import api_error, api_login_required, api_response, ensure_permission, int_or_none, json_payload
+from .utils import api_error, api_login_required, api_response, ensure_clean_content, ensure_permission, int_or_none, json_payload
 
 
 bp = Blueprint("api_profiles", __name__)
@@ -31,6 +33,23 @@ bp = Blueprint("api_profiles", __name__)
 ACTIVITY_IMAGE_LIMIT = 3
 ACTIVITY_IMAGE_MAX_SIZE = 5 * 1024 * 1024
 COVER_IMAGE_MAX_SIZE = 5 * 1024 * 1024
+PROFILE_DEPARTMENTS = {
+    "计算机学院",
+    "软件学院",
+    "人工智能学院",
+    "电子信息学院",
+    "数学与统计学院",
+    "经济管理学院",
+    "外国语学院",
+    "机械工程学院",
+    "材料科学与工程学院",
+    "艺术设计学院",
+    "马克思主义学院",
+    "体育学院",
+    "心理健康教育中心",
+    "创新创业学院",
+}
+PROFILE_GRADES = {"2022级", "2023级", "2024级", "2025级", "2026级"}
 
 
 def _friend_state(viewer_id: int, target_id: int) -> str:
@@ -68,6 +87,29 @@ def _visible_activities(user: User, viewer: User) -> list[PersonalActivity]:
         .all()
     )
     return [activity for activity in activities if _can_view_activity(activity, viewer)]
+
+
+def _can_view_favorites(user: User, viewer: User) -> bool:
+    if user.id == viewer.id or viewer.is_admin:
+        return True
+    return user.favorites_visibility != "private"
+
+
+def _serialize_favorite(row: PostFavorite) -> dict:
+    post = row.post
+    return {
+        "id": row.id,
+        "createdAt": row.created_at.isoformat() if row.created_at else None,
+        "targetType": "post",
+        "targetId": post.id,
+        "title": post.title,
+        "summary": post.content[:120],
+        "url": f"/forum/posts/{post.id}",
+        "category": post.category.name,
+        "author": serialize_user(post.author),
+        "likeCount": post.like_count,
+        "commentCount": post.comment_count,
+    }
 
 
 def _visibility_label(value: str) -> str:
@@ -110,21 +152,56 @@ def update_profile():
     payload = json_payload()
     nickname = str(payload.get("nickname", "")).strip()
     bio = str(payload.get("bio", "")).strip()
+    campus_department = str(payload.get("campusDepartment") or payload.get("campus_department") or "").strip()
+    grade = str(payload.get("grade", "")).strip()
     visibility = str(payload.get("defaultActivityVisibility", "")).strip()
+    favorites_visibility = str(payload.get("favoritesVisibility", "")).strip()
     errors: dict[str, str] = {}
     if not (2 <= len(nickname) <= 40):
         errors["nickname"] = "昵称长度为 2-40 个字符。"
     if len(bio) > 180:
         errors["bio"] = "签名最多 180 字。"
+    if campus_department and campus_department not in PROFILE_DEPARTMENTS:
+        errors["campusDepartment"] = "请选择有效学院。"
+    if grade and grade not in PROFILE_GRADES:
+        errors["grade"] = "请选择有效年级。"
     if visibility not in {"public", "friends", "private"}:
         errors["defaultActivityVisibility"] = "请选择默认动态权限。"
+    if favorites_visibility not in {"public", "private"}:
+        errors["favoritesVisibility"] = "请选择收藏内容的可见权限。"
     if errors:
         return api_error("个人资料不完整。", 400, "VALIDATION_ERROR", errors)
+    moderation_error = ensure_clean_content({"nickname": nickname, "bio": bio})
+    if moderation_error:
+        return moderation_error
     current_user.nickname = nickname
     current_user.bio = bio
+    current_user.campus_department = campus_department
+    current_user.grade = grade
+    current_user.identity_verified = bool(campus_department and grade)
     current_user.default_activity_visibility = visibility
+    current_user.favorites_visibility = favorites_visibility
     db.session.commit()
     return api_response(serialize_user(current_user, include_private=True), "个人设置已保存。")
+
+
+@bp.get("/<int:user_id>/favorites")
+@api_login_required
+def favorites(user_id: int):
+    user = User.query.get(user_id)
+    if not user:
+        return api_error("用户不存在。", 404, "NOT_FOUND")
+    if not _can_view_favorites(user, current_user):
+        return api_error("主人设置了访问权限。", 403, "FAVORITES_PRIVATE")
+    rows = (
+        PostFavorite.query.filter_by(user_id=user.id)
+        .join(Post, PostFavorite.post_id == Post.id)
+        .filter(Post.is_deleted.is_(False))
+        .order_by(PostFavorite.created_at.desc())
+        .limit(80)
+        .all()
+    )
+    return api_response({"owner": serialize_user(user), "canView": True, "items": [_serialize_favorite(row) for row in rows]})
 
 
 @bp.post("/me/avatar")
@@ -165,13 +242,34 @@ def password():
     old_password = str(payload.get("oldPassword", ""))
     new_password = str(payload.get("newPassword", ""))
     confirm_password = str(payload.get("confirmPassword", ""))
+    email_code = str(payload.get("emailCode", "")).strip()
     if len(new_password) < 6 or new_password != confirm_password:
         return api_error("密码表单不完整。", 400, "VALIDATION_ERROR")
     if not current_user.check_password(old_password):
         return api_error("旧密码不正确。", 400, "VALIDATION_ERROR")
+    try:
+        verify_code(current_user.email or "", "change_password", email_code, current_user)
+    except EmailVerificationError as exc:
+        return api_error(str(exc), 400, "INVALID_EMAIL_CODE", {"emailCode": "验证码不正确或已过期。"})
     current_user.set_password(new_password)
     db.session.commit()
     return api_response(None, "密码已修改，请妥善保存。")
+
+
+@bp.post("/me/password-code")
+@api_login_required
+def password_code():
+    email = current_user.email or ""
+    if email.endswith("@campus-bridge.local"):
+        return api_error("该账号当前是虚拟邮箱，请先联系管理员维护真实邮箱。", 400, "VIRTUAL_EMAIL")
+    try:
+        data = create_and_send_code(email, "change_password", current_user)
+    except EmailVerificationError as exc:
+        return api_error(str(exc), 400, "VALIDATION_ERROR")
+    except EmailDeliveryError as exc:
+        db.session.rollback()
+        return api_error(str(exc), 503, "EMAIL_SEND_FAILED")
+    return api_response(data, "验证码已发送，请查收邮箱。")
 
 
 @bp.post("/me/deactivation-request")
@@ -200,6 +298,9 @@ def create_activity():
     visibility = request.form.get("visibility", "public").strip()
     if not (1 <= len(content) <= 1000) or visibility not in {"public", "friends", "private"}:
         return api_error("动态内容不符合要求。", 400, "VALIDATION_ERROR")
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
     activity = PersonalActivity(author=current_user, content=content, visibility=visibility)
     db.session.add(activity)
     db.session.flush()
@@ -229,6 +330,9 @@ def update_activity(activity_id: int):
     visibility = str(payload.get("visibility", activity.visibility)).strip()
     if not (1 <= len(content) <= 1000) or visibility not in {"public", "friends", "private"}:
         return api_error("动态内容不符合要求。", 400, "VALIDATION_ERROR")
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
 
     activity.content = content
     activity.visibility = visibility
@@ -274,6 +378,9 @@ def comment_activity(activity_id: int):
     reply_to_id = int_or_none(payload.get("replyToId") or payload.get("reply_to_id")) or parent_id
     if not (1 <= len(content) <= 500):
         return api_error("评论需为 1-500 字。", 400, "VALIDATION_ERROR")
+    moderation_error = ensure_clean_content({"content": content})
+    if moderation_error:
+        return moderation_error
     parent = None
     notification_target = activity
     if parent_id:

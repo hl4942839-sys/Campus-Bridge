@@ -159,6 +159,15 @@ def _delete_target_from_report(report: Report) -> bool:
 def _serialize_report_with_summary(report: Report):
     data = serialize_report(report)
     data["targetSummary"] = _target_summary(report)
+    risk = "normal"
+    if report.reason in {"涉嫌诈骗", "泄露隐私"} or report.target_type in {"user", "chat_user"}:
+        risk = "high"
+    elif report.reason in {"辱骂攻击", "不当内容"}:
+        risk = "medium"
+    age_hours = max(0, int((datetime.now(UTC).replace(tzinfo=None) - report.created_at).total_seconds() // 3600))
+    data["riskLevel"] = risk
+    data["slaHours"] = age_hours
+    data["slaState"] = "overdue" if report.status == "pending" and age_hours >= 24 else "watch" if report.status == "pending" and age_hours >= 12 else "ok"
     return data
 
 
@@ -509,7 +518,7 @@ def _export_rows(dataset: str) -> list[dict[str, Any]]:
                 "接收方": message.receiver.nickname if message.receiver else "",
                 "类型": message.message_type,
                 "内容": message.content,
-                "含图片": bool(message.image_path),
+                "含附件": bool(message.image_path),
                 "已读": message.is_read,
                 "发送时间": message.created_at,
             }
@@ -915,6 +924,9 @@ def posts():
                     "author": serialize_user(post.author),
                     "category": {"id": post.category.id, "name": post.category.name},
                     "createdAt": post.created_at.isoformat(),
+                    "status": post.status,
+                    "isPinned": post.is_pinned,
+                    "isFeatured": post.is_featured,
                     "isDeleted": post.is_deleted,
                 }
                 for post in rows
@@ -924,6 +936,41 @@ def posts():
             "status": status or "all",
             "pagination": pagination,
         }
+    )
+
+
+@bp.post("/posts/<int:post_id>/moderation")
+@api_admin_required
+def moderate_post(post_id: int):
+    post = Post.query.get(post_id)
+    if not post:
+        return api_error("帖子不存在。", 404, "NOT_FOUND")
+    payload = json_payload()
+    changed: list[str] = []
+    if "isPinned" in payload or "is_pinned" in payload:
+        post.is_pinned = bool(payload.get("isPinned", payload.get("is_pinned")))
+        changed.append("置顶" if post.is_pinned else "取消置顶")
+    if "isFeatured" in payload or "is_featured" in payload:
+        post.is_featured = bool(payload.get("isFeatured", payload.get("is_featured")))
+        changed.append("设为精华" if post.is_featured else "取消精华")
+    status = str(payload.get("status", post.status or "open")).strip()
+    if status not in {"open", "solved"}:
+        return api_error("帖子状态不正确。", 400, "VALIDATION_ERROR")
+    if status != post.status:
+        post.status = status
+        changed.append("状态更新")
+    if not changed:
+        return api_error("没有可更新的审核字段。", 400, "VALIDATION_ERROR")
+    _log("moderate_post", "post", post.id, "、".join(changed))
+    db.session.commit()
+    return api_response(
+        {
+            "id": post.id,
+            "isPinned": post.is_pinned,
+            "isFeatured": post.is_featured,
+            "status": post.status,
+        },
+        "帖子审核状态已更新。",
     )
 
 
