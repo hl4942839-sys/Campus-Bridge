@@ -101,8 +101,9 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
             return;
           }
 
+          const compactViewport = this.isCompactAuthViewport();
           const transition = sessionStorage.getItem('campusBridgeAuthTransition');
-          const hasRouteTransition = Boolean(transition);
+          const hasRouteTransition = Boolean(transition) && !compactViewport;
           const fromRegister = transition === 'register:login';
           const fromLogin = transition === 'login:register';
           sessionStorage.removeItem('campusBridgeAuthTransition');
@@ -117,19 +118,19 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
           const entry = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
           entry
-            .from('.bridge-auth-bg', { scale: 1.08, autoAlpha: 0, duration: 1.05, ease: 'power2.out' }, 0)
-            .from('.bridge-auth-nav', { autoAlpha: 0, y: -18, duration: 0.52 }, 0.08)
-            .from('.bridge-auth-reveal span', { autoAlpha: 0, yPercent: 112, rotationX: 58, stagger: { each: 0.025, from: 'start' }, duration: 0.8 }, 0.12)
+            .from('.bridge-auth-bg', { scale: compactViewport ? 1.02 : 1.08, autoAlpha: 0, duration: compactViewport ? 0.42 : 1.05, ease: 'power2.out' }, 0)
+            .from('.bridge-auth-nav', { autoAlpha: 0, y: compactViewport ? -6 : -18, duration: compactViewport ? 0.28 : 0.52 }, 0.08)
+            .from('.bridge-auth-reveal span', { autoAlpha: 0, yPercent: compactViewport ? 14 : 112, rotationX: compactViewport ? 0 : 58, stagger: { each: compactViewport ? 0.008 : 0.025, from: 'start' }, duration: compactViewport ? 0.32 : 0.8 }, 0.12)
             .from(
               '.bridge-auth-panel',
               {
                 autoAlpha: 0,
-                x: fromRegister ? -44 : fromLogin ? 44 : 58,
-                y: 22,
-                scale: 0.94,
-                rotationY: fromRegister ? -10 : 10,
-                duration: 0.84,
-                ease: 'back.out(1.04)',
+                x: compactViewport ? 0 : fromRegister ? -44 : fromLogin ? 44 : 58,
+                y: compactViewport ? 10 : 22,
+                scale: compactViewport ? 0.985 : 0.94,
+                rotationY: compactViewport ? 0 : fromRegister ? -10 : 10,
+                duration: compactViewport ? 0.36 : 0.84,
+                ease: compactViewport ? 'power2.out' : 'back.out(1.04)',
               },
               0.2,
             )
@@ -154,7 +155,7 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
               .set('.bridge-auth-gate', { autoAlpha: 0 }, 1.18);
           }
 
-          this.bindPointerPhysics(root);
+          if (!compactViewport) this.bindPointerPhysics(root);
           this.startSlideShow();
         },
       );
@@ -190,11 +191,11 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
 
     const url = mode === 'register' ? '/register' : '/login';
     const direction = mode === 'register' ? 1 : -1;
-    sessionStorage.setItem('campusBridgeAuthTransition', `${this.mode}:${mode}`);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || this.isCompactAuthViewport()) {
       void this.router.navigateByUrl(url);
       return;
     }
+    sessionStorage.setItem('campusBridgeAuthTransition', `${this.mode}:${mode}`);
 
     gsap.killTweensOf(['.bridge-auth-panel', '.bridge-auth-reveal span', '.bridge-auth-bg img', '.bridge-auth-pagewipe span', '.bridge-auth-gate span', '.bridge-auth-gate b']);
     gsap
@@ -257,7 +258,7 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
   private flipSlide() {
     if (this.slideFlipping) return;
     this.slideFlipping = true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || this.isCompactAuthViewport()) {
       this.slideIndex = (this.slideIndex + 1) % this.slides.length;
       this.nextSlideIndex = (this.slideIndex + 1) % this.slides.length;
       this.cdr.detectChanges();
@@ -324,6 +325,10 @@ abstract class AuthMotionBase implements OnInit, AfterViewInit, OnDestroy {
       .to('.bridge-auth-bg-current', { scale: 1.02, duration: 0.74, ease: 'power3.out' })
       .to('.bridge-auth-pagewipe span', { xPercent: -118, rotationY: 82, scaleX: 0.92, stagger: 0.055, duration: 0.52, ease: 'power4.in' }, '<0.03')
       .to('.bridge-auth-reveal span', { yPercent: 0, rotationX: 0, autoAlpha: 1, stagger: 0.024, duration: 0.62, ease: 'power3.out' }, '<0.16');
+  }
+
+  private isCompactAuthViewport() {
+    return window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
   }
 }
 

@@ -10379,6 +10379,356 @@ html[data-theme="dark"] body.forum-page .post-row-stats .bi,
   color: #86d5d9 !important;
 }
 
+/* 2026-06-27 mobile stability patch: preserve intent on narrow phones. */
+@media (max-width: 720px) {
+  html body.bridge-auth-page,
+  html body.bridge-auth-page .bridge-auth {
+    overflow-x: hidden !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth {
+    min-height: 100svh !important;
+    grid-template-rows: auto auto !important;
+    gap: 14px !important;
+    padding: 72px 12px max(14px, env(safe-area-inset-bottom)) !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth-stage {
+    min-height: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth-slogan {
+    font-size: clamp(2.15rem, 11vw, 3.4rem) !important;
+    line-height: 1.02 !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth-panel,
+  html body.bridge-auth-page .bridge-auth-panel-register {
+    width: 100% !important;
+    max-width: 420px !important;
+    padding: 16px !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth-pagewipe,
+  html body.bridge-auth-page .bridge-auth-gate {
+    display: none !important;
+  }
+
+  html body.bridge-auth-page .bridge-auth-bg img,
+  html body.bridge-auth-page .bridge-auth-panel,
+  html body.bridge-auth-page .bridge-auth-reveal span {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 720px) {
+  html body.forum-page .forum-hot-panel {
+    margin-bottom: 12px !important;
+    padding: 16px 12px !important;
+    overflow: visible !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-stage {
+    min-height: auto !important;
+    perspective: none !important;
+    transform-style: flat !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-face {
+    position: static !important;
+    inset: auto !important;
+    display: grid !important;
+    transform: none !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    backface-visibility: visible !important;
+    will-change: auto !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-face[data-hot-face="1"] {
+    display: none !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-list {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-link {
+    grid-template-columns: 34px minmax(0, 1fr) 40px !important;
+    gap: 10px !important;
+    min-height: 46px !important;
+    padding: 7px 2px !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-row-top .hot-rank-num,
+  html body.forum-page .forum-hot-panel .hot-rank-num {
+    font-size: clamp(20px, 7vw, 28px) !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-title {
+    font-size: clamp(15px, 4.5vw, 18px) !important;
+    line-height: 1.24 !important;
+  }
+
+  html body.forum-page .forum-hot-panel .hot-rank-likes {
+    justify-content: flex-end !important;
+    min-width: 34px !important;
+  }
+}
+
+@media (max-width: 992px) {
+  body.chat-page .app-navbar > .container-fluid {
+    min-height: 54px !important;
+  }
+
+  body.chat-page .brand-mark {
+    min-width: 0 !important;
+  }
+
+  body.chat-page .brand-mark span:last-child {
+    font-size: clamp(1.05rem, 4vw, 1.45rem) !important;
+    white-space: nowrap !important;
+  }
+
+  body.chat-page .chat-shell,
+  body.chat-page .chat-shell.friend-pane-collapsed {
+    display: grid !important;
+    grid-template-columns: clamp(104px, 31vw, 128px) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    width: min(100% - 20px, 720px) !important;
+    max-width: calc(100vw - 20px) !important;
+    min-height: calc(100svh - 96px) !important;
+    overflow: hidden !important;
+  }
+
+  body.chat-page .chat-shell.friend-pane-collapsed .friend-pane,
+  body.chat-page .chat-shell .friend-pane {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  body.chat-page .chat-split-toggle {
+    display: none !important;
+  }
+
+  body.chat-page .friend-pane {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    border-right: 1px solid var(--cb-border) !important;
+    border-bottom: 0 !important;
+  }
+
+  body.chat-page .friend-pane .pane-head {
+    display: grid !important;
+    gap: 8px !important;
+    padding: 14px 10px 10px !important;
+  }
+
+  body.chat-page .friend-pane .pane-head h1 {
+    font-size: clamp(1.15rem, 5.2vw, 1.35rem) !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
+  body.chat-page .friend-pane .pane-head .btn {
+    width: 100% !important;
+    min-height: 34px !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+
+  body.chat-page .friend-search {
+    padding: 0 8px 10px !important;
+  }
+
+  body.chat-page .friend-search-box {
+    min-height: 38px !important;
+    padding-inline: 10px !important;
+  }
+
+  body.chat-page .friend-search-box input {
+    font-size: 12px !important;
+  }
+
+  body.chat-page .friend-list {
+    display: grid !important;
+    grid-auto-flow: row !important;
+    gap: 8px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    max-height: calc(100svh - 260px) !important;
+    padding: 0 8px 12px !important;
+    scrollbar-width: thin !important;
+  }
+
+  body.chat-page .friend-row {
+    grid-template-columns: 34px minmax(0, 1fr) !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    min-height: 62px !important;
+    padding: 8px !important;
+    border: 1px solid var(--cb-border) !important;
+    border-radius: 12px !important;
+    background: color-mix(in srgb, var(--cb-surface) 92%, transparent) !important;
+  }
+
+  body.chat-page .friend-row cb-avatar {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  body.chat-page .friend-row span {
+    min-width: 0 !important;
+  }
+
+  body.chat-page .friend-row strong {
+    display: block !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 13px !important;
+  }
+
+  body.chat-page .friend-row em {
+    display: block !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 11px !important;
+  }
+
+  body.chat-page .conversation-pane {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.chat-page .conversation-head {
+    min-height: 78px !important;
+    padding: 12px !important;
+  }
+
+  body.chat-page .conversation-head > div:first-child {
+    min-width: 0 !important;
+  }
+
+  body.chat-page .message-list {
+    min-height: 260px !important;
+    padding: 12px !important;
+    overflow-x: hidden !important;
+  }
+
+  body.chat-page .message {
+    max-width: 100% !important;
+  }
+
+  body.chat-page .message-bubble {
+    max-width: min(100%, 58vw) !important;
+    padding: 10px 12px !important;
+  }
+
+  body.chat-page .message.mine .message-bubble {
+    margin-left: auto !important;
+  }
+
+  body.chat-page .message-file,
+  body.chat-page .selected-file-chip {
+    width: min(100%, 220px) !important;
+    grid-template-columns: 30px minmax(0, 1fr) 18px !important;
+    padding: 8px !important;
+  }
+
+  body.chat-page .message-file > .bi:first-child,
+  body.chat-page .selected-file-chip > .bi {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  body.chat-page .chat-input {
+    padding: 10px !important;
+  }
+
+  body.chat-page .chat-input-main {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  body.chat-page .chat-input textarea {
+    min-height: 64px !important;
+    font-size: 14px !important;
+  }
+
+  body.chat-page .chat-input-actions {
+    justify-content: space-between !important;
+  }
+
+  body.chat-page .chat-input-actions .btn {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 620px) {
+  .admin-shell.admin-redesign .admin-workspace {
+    padding: 12px !important;
+  }
+
+  .admin-shell.admin-redesign .admin-orbit-dashboard {
+    padding: 12px !important;
+    overflow: hidden !important;
+  }
+
+  .admin-shell.admin-redesign .admin-bubble-field {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: center !important;
+    min-height: 0 !important;
+    padding: 4px 0 2px !important;
+  }
+
+  .admin-shell.admin-redesign .admin-kpi-bubble,
+  .admin-shell.admin-redesign .admin-kpi-bubble-users,
+  .admin-shell.admin-redesign .admin-kpi-bubble-posts,
+  .admin-shell.admin-redesign .admin-kpi-bubble-reviews,
+  .admin-shell.admin-redesign .admin-kpi-bubble-activities,
+  .admin-shell.admin-redesign .admin-kpi-bubble-reports {
+    align-self: center !important;
+    justify-self: center !important;
+    width: min(42vw, 152px) !important;
+    min-width: 132px !important;
+    max-width: 152px !important;
+    animation-duration: 10s !important;
+  }
+
+  .admin-shell.admin-redesign .admin-kpi-bubble-reports {
+    grid-column: 1 / -1 !important;
+  }
+
+  .admin-shell.admin-redesign .admin-bubble-icon {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .admin-shell.admin-redesign .admin-bubble-copy strong {
+    font-size: clamp(1.7rem, 8vw, 2.3rem) !important;
+  }
+
+  .admin-shell.admin-redesign .admin-bubble-copy span,
+  .admin-shell.admin-redesign .admin-bubble-copy small {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+}
+
 /* 2026-06-26 forum feed visual sync:
    match the course evaluation page background from the top edge of search downward. */
 html body.forum-page .forum-content-zone {
